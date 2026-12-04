@@ -176,21 +176,32 @@ async function load(){
   if(!d.recordings.length){ document.getElementById('latestSaved').textContent='None yet'; tb.innerHTML='<tr><td colspan="6" class="recordings-message"><i class="bx bx-microphone"></i><strong>No recordings yet</strong><span>Student reading recordings will appear here after they are saved.</span></td></tr>'; return; }
   document.getElementById('latestSaved').textContent = String(d.recordings[0].created_at || 'Saved').slice(0, 10);
   tb.innerHTML = d.recordings.map(r => `<tr>
-    <td><div class="recording-student">${esc(r.student)}</div><div class="recording-book">${esc(r.book)}</div></td><td>${esc(r.created_at)}</td>
+    <td><div class="recording-student">${esc(r.student)}${r.section_name ? ' <span style="font-weight:700;color:var(--muted);font-size:11.5px;">(' + esc(r.section_name) + ')</span>' : ''}</div><div class="recording-book">${esc(r.book)}</div></td><td>${esc(r.created_at)}</td>
     <td><code class="recording-path">${esc(r.bucket)}/${esc(r.storage_key)}</code></td><td>${kb(+r.size_bytes)}</td><td><code class="recording-etag">${esc(r.etag)}</code></td>
     <td><div class="recording-actions"><button class="recording-verify" data-v="${r.id}" type="button"><i class="bx bx-check-circle"></i> Verify</button><button class="recording-play" data-p="${r.id}" type="button"><i class="bx bx-play"></i> Play</button><button class="recording-delete" data-remove="${Number(r.id)}" type="button" title="Delete recording"><i class="bx bx-trash"></i> Delete</button></div><div id="v${r.id}" class="recording-result"></div></td></tr>`).join('');
 }
 document.getElementById('rows').addEventListener('click', async e => {
   const button = e.target.closest('button'); if (!button) return;
   const v = button.dataset.v, p = button.dataset.p, removeId = button.dataset.remove;
-  if(v){ const box = document.getElementById('v'+v); box.textContent='Asking Google…';
+  if(v){ const box = document.getElementById('v'+v); box.textContent='Checking cloud bucket…';
     const d = await api('view=verify&id='+v);
     box.innerHTML = d.exists && d.size_match ? `<span class="ok">Found in bucket</span> · ${kb(d.size)} · modified ${esc(d.modified)}` : `<span class="bad">${esc(d.error || 'Missing or size mismatch')}</span>`; }
   if(p){
-    const player = window.open('about:blank', '_blank');
+    const box = document.getElementById('v'+p);
+    box.textContent = 'Loading audio player…';
     const d = await api('view=play&id='+p);
-    if(d.ok && player) player.location = d.url;
-    else { if(player) player.close(); alert(d.error || 'Could not open recording'); }
+    if(d.ok && d.url){
+      box.innerHTML = '';
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.autoplay = true;
+      audio.preload = 'auto';
+      audio.style.cssText = 'margin-top:6px;width:240px;max-width:100%;height:36px;';
+      audio.src = d.url;
+      box.appendChild(audio);
+    } else {
+      box.innerHTML = `<span class="bad">${esc(d.error || 'Could not load recording')}</span>`;
+    }
   }
   if(removeId){
     const row = button.closest('tr');

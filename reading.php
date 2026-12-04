@@ -1057,6 +1057,49 @@ $studentMode = current_student() !== null;
    // ===================== START: paste this block =====================
 
     let savedSessionId = null;
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let audioStream = null;
+    let audioMimeType = 'audio/webm';
+
+    async function startAudioRecording(){
+      if (!session.studentId || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return;
+      if (mediaRecorder && mediaRecorder.state === 'recording') return;
+      try {
+        audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+        const supported = candidates.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+        mediaRecorder = supported ? new MediaRecorder(audioStream, { mimeType: supported }) : new MediaRecorder(audioStream);
+        audioMimeType = mediaRecorder.mimeType || supported || 'audio/webm';
+        mediaRecorder.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+        };
+        mediaRecorder.start(1000);
+      } catch (err) {
+        // Mic permission denied or unavailable; reading still proceeds
+      }
+    }
+
+    function stopAndCollectAudioBlob(){
+      return new Promise((resolve) => {
+        if (!mediaRecorder || mediaRecorder.state === 'inactive'){
+          if (audioStream){
+            audioStream.getTracks().forEach(t => t.stop());
+            audioStream = null;
+          }
+          resolve(audioChunks.length ? new Blob(audioChunks, { type: audioMimeType }) : null);
+          return;
+        }
+        mediaRecorder.onstop = () => {
+          if (audioStream){
+            audioStream.getTracks().forEach(t => t.stop());
+            audioStream = null;
+          }
+          resolve(audioChunks.length ? new Blob(audioChunks, { type: audioMimeType }) : null);
+        };
+        try { mediaRecorder.stop(); } catch (e) { resolve(null); }
+      });
+    }
 
     function showSessionSaveProblem(message, retry){
       let box = document.getElementById('sessionSaveProblem');
@@ -1129,6 +1172,17 @@ $studentMode = current_student() !== null;
               body: new URLSearchParams({ action: 'evaluate_session', session_id: savedSessionId })
             }).catch(() => {});
           }
+        }
+        const audioBlob = await stopAndCollectAudioBlob();
+        if (audioBlob && audioBlob.size > 0 && savedSessionId){
+          showToast('Uploading reading recording to cloud…');
+          const fd = new FormData();
+          fd.append('session_id', String(savedSessionId));
+          fd.append('duration_seconds', String(Math.round(seconds)));
+          fd.append('csrf_token', READER_CSRF_TOKEN);
+          const ext = audioMimeType.includes('mp4') ? 'm4a' : audioMimeType.includes('ogg') ? 'ogg' : 'webm';
+          fd.append('audio', audioBlob, 'reading-' + savedSessionId + '.' + ext);
+          await fetch('recording-api.php?view=upload', { method: 'POST', body: fd }).catch(() => {});
         }
         window.location.href = 'results.php' + (savedSessionId ? '?session_id=' + encodeURIComponent(savedSessionId) : '');
       } catch (e) {
@@ -1355,6 +1409,7 @@ $studentMode = current_student() !== null;
     function startAutoplay(){
       if (mode !== 'automatic') return;
       autoPlaying = true;
+      startAudioRecording();
       scheduleAutoAdvance();
       if (manualModeSupported && !listening){
         startListening({ silentFallback: true });
@@ -1670,6 +1725,7 @@ $studentMode = current_student() !== null;
       };
 
       listening = true;
+      startAudioRecording();
       try {
         activeRecognition.start();
       } catch (err) {
