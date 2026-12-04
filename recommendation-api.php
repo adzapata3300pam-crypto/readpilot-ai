@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/auth-guard.php';
+require_once __DIR__ . '/ai-eval-helper.php';
 require_teacher();
 header('Content-Type: application/json');
 
@@ -35,6 +36,24 @@ try {
     ) ENGINE=InnoDB");
 
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+        // Backfill recommendations for recent reading sessions that don't have an evaluation yet
+        $missingStmt = $pdo->prepare(
+            'SELECT rs.id
+             FROM reading_sessions rs
+             LEFT JOIN session_ai_evaluations e ON e.session_id = rs.id
+             WHERE rs.teacher_id = ? AND e.id IS NULL
+             ORDER BY rs.id DESC
+             LIMIT 5'
+        );
+        $missingStmt->execute([$teacherId]);
+        foreach ($missingStmt->fetchAll(PDO::FETCH_COLUMN) as $missingSessionId) {
+            try {
+                evaluate_and_recommend_session($pdo, $teacherId, (int) $missingSessionId);
+            } catch (Throwable $e) {
+                error_log('Recommendation backfill skipped for session ' . $missingSessionId . ': ' . $e->getMessage());
+            }
+        }
+
         $statement = $pdo->prepare(
             'SELECT r.id, r.student_id AS studentId, s.name AS studentName, s.color, sec.name AS sectionName, r.source, r.status,
                     r.related_book AS relatedBook, r.skill_focus AS skillFocus, r.practice_notes AS practiceNotes,

@@ -41,15 +41,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             db()->prepare('INSERT INTO classroom_join_attempts (client_hash) VALUES (?)')
                 ->execute([$rosterClientHash]);
 
+            $requestedTeacherId = filter_var($_GET['teacher'] ?? null, FILTER_VALIDATE_INT);
             $classroom = db()->prepare(
                 'SELECT c.section_id, c.teacher_id
                  FROM classroom_access_codes c
                  INNER JOIN users u ON u.id = c.teacher_id AND u.status = \'active\'
                  INNER JOIN sections sec ON sec.id = c.section_id AND sec.teacher_id = c.teacher_id
                  WHERE c.code_hash = ? AND c.closed_at IS NULL AND c.expires_at > NOW()
+                   AND (? IS NULL OR c.teacher_id = ?)
                  LIMIT 1'
             );
-            $classroom->execute([hash('sha256', $classCode)]);
+            $classroom->execute([
+                hash('sha256', $classCode),
+                $requestedTeacherId ?: null,
+                $requestedTeacherId ?: null,
+            ]);
             $activeClassroom = $classroom->fetch();
             if (!$activeClassroom) {
                 student_access_response(['error' => 'That classroom code is not active. Ask your teacher for help.'], 404);
@@ -111,6 +117,7 @@ try {
         student_access_response(['error' => 'Too many tries from this device. Wait a little and try again.'], 429);
     }
 
+    $requestedTeacherId = filter_var($_POST['teacher_id'] ?? null, FILTER_VALIDATE_INT);
     $lookup = $pdo->prepare(
         'SELECT s.id, s.teacher_id, c.id AS classroom_id, p.pin_hash,
                 s.active_session_token,
@@ -126,10 +133,16 @@ try {
          INNER JOIN students s ON s.section_id = sec.id AND s.teacher_id = sec.teacher_id
          INNER JOIN student_access_pins p ON p.student_id = s.id
          WHERE c.code_hash = ? AND c.closed_at IS NULL AND c.expires_at > NOW()
+           AND (? IS NULL OR c.teacher_id = ?)
            AND s.status <> \'inactive\' AND s.id = ?
          LIMIT 1'
     );
-    $lookup->execute([hash('sha256', $classCode), $studentId]);
+    $lookup->execute([
+        hash('sha256', $classCode),
+        $requestedTeacherId ?: null,
+        $requestedTeacherId ?: null,
+        $studentId,
+    ]);
     $account = $lookup->fetch();
 
     if (!$account || !password_verify($pin, (string) $account['pin_hash'])) {

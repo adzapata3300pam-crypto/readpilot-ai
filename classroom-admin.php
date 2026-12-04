@@ -257,8 +257,9 @@ require_teacher();
   let generatedPinRows = [];
   let generatingSectionPins = false;
   const requestedSectionId = new URLSearchParams(window.location.search).get('section_id') || '';
+  const teacherId = <?php echo (int) current_user()['id']; ?>;
   const publicAppUrl = <?php echo json_encode(APP_URL, JSON_UNESCAPED_SLASHES); ?>;
-  const CLASS_CODE_STORAGE_PREFIX = 'readpilot-classroom-code-section:';
+  const CLASS_CODE_STORAGE_PREFIX = 'readpilot-classroom-code-teacher-' + teacherId + '-section:';
 
   function saveClassroomCode(sectionId, code, expiresAt) {
     try {
@@ -347,7 +348,7 @@ require_teacher();
     const savedCode = restoreClassroomCode(active.section_id);
     if (savedCode && Date.now() < classCodeExpiresAt) {
       const joinBase = publicAppUrl ? (publicAppUrl + '/') : window.location.href;
-      const joinUrl = new URL('student-join.php?class=' + encodeURIComponent(savedCode), joinBase).toString();
+      const joinUrl = new URL('student-join.php?teacher=' + encodeURIComponent(teacherId) + '&class=' + encodeURIComponent(savedCode), joinBase).toString();
       codeValue.textContent = savedCode;
       joinLink.href = joinUrl;
       joinLink.textContent = joinUrl;

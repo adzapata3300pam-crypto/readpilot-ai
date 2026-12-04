@@ -12,6 +12,8 @@ $classCode = strtoupper(trim((string) ($_GET['class'] ?? '')));
 if (!preg_match('/^[A-Z0-9]{6}$/', $classCode)) {
     $classCode = '';
 }
+$teacherParam = filter_var($_GET['teacher'] ?? null, FILTER_VALIDATE_INT);
+$teacherIdParam = ($teacherParam && $teacherParam > 0) ? (int) $teacherParam : 0;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -260,7 +262,8 @@ if (!preg_match('/^[A-Z0-9]{6}$/', $classCode)) {
 
     say(codeMessage, '🔎 Looking for your class…');
     try {
-      const response = await fetch('student-access-api.php?view=roster&class_code=' + encodeURIComponent(classCode));
+      const teacherQuery = <?php echo $teacherIdParam > 0 ? ("'&teacher=" . $teacherIdParam . "'") : "''"; ?>;
+      const response = await fetch('student-access-api.php?view=roster&class_code=' + encodeURIComponent(classCode) + teacherQuery);
       const result = await response.json().catch(() => null);
       if (requestId !== rosterRequestId) return;
       if (!response.ok || !result || !result.ok) throw new Error((result && result.error) || '');
@@ -332,6 +335,9 @@ if (!preg_match('/^[A-Z0-9]{6}$/', $classCode)) {
     if (joining || currentStep !== 3 || !studentIdInput.value || pinInput.value.length !== 6) return;
     const formData = new FormData(joinForm);
     formData.append('csrf_token', <?= json_encode(csrf_token()) ?>);
+    <?php if ($teacherIdParam > 0): ?>
+    formData.append('teacher_id', <?= json_encode((string) $teacherIdParam) ?>);
+    <?php endif; ?>
     joining = true;
     say(joinError, '');
     joinButton.disabled = true;

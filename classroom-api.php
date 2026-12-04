@@ -231,8 +231,9 @@ try {
         classroom_response([
             'ok' => true,
             'classroom_id' => $classroomId,
+            'teacher_id' => $teacherId,
             'code' => $code,
-            'join_url' => (APP_URL !== '' ? APP_URL . '/' : '') . 'student-join.php?class=' . rawurlencode($code),
+            'join_url' => (APP_URL !== '' ? APP_URL . '/' : '') . 'student-join.php?teacher=' . $teacherId . '&class=' . rawurlencode($code),
             'expires_in_hours' => 8,
         ]);
     }
