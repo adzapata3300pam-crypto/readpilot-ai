@@ -34,7 +34,9 @@
   .recording-stat-icon{width:38px;height:38px;display:grid;place-items:center;flex:0 0 auto;border-radius:11px;background:var(--green-light);color:var(--green-dark);font-size:20px;}
   .recording-stat-label{font-size:11.5px;font-weight:700;color:var(--muted);}
   .recording-stat-value{margin-top:1px;font-family:'Poppins',sans-serif;font-size:19px;font-weight:700;color:var(--ink);}
-  .recordings-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+  .recordings-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;}
+  .recordings-toolbar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .recordings-section-select{min-height:38px;padding:6px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--ink);font:700 12.5px 'Nunito',sans-serif;}
   .recordings-toolbar h2{margin:0;font-family:'Poppins',sans-serif;font-size:16px;color:var(--ink);}
   .recordings-count{font-size:12px;font-weight:700;color:var(--muted);}
   .recordings-table-wrap{overflow-x:auto;background:var(--card);border-radius:14px;box-shadow:var(--shadow);}
@@ -146,7 +148,15 @@
   </section>
 
   <section>
-    <div class="recordings-toolbar"><h2>Recording library</h2><span class="recordings-count" id="recordingCount">Loading recordings...</span></div>
+    <div class="recordings-toolbar">
+      <h2>Recording library</h2>
+      <div class="recordings-toolbar-right">
+        <select class="recordings-section-select" id="sectionFilter" aria-label="Filter recordings by section">
+          <option value="all">All Sections</option>
+        </select>
+        <span class="recordings-count" id="recordingCount">Loading recordings...</span>
+      </div>
+    </div>
     <div class="recordings-table-wrap"><table class="recordings-table"><thead><tr><th>Student / Book</th><th>Date Saved</th><th>Cloud path</th><th>Size</th><th>ETag</th><th>Actions</th></tr></thead><tbody id="rows"><tr><td colspan="6" class="recordings-message"><i class="bx bx-loader-alt bx-spin"></i><strong>Loading recordings</strong><span>Connecting to your recording library...</span></td></tr></tbody></table></div>
     <div class="recordings-footer">Cloud paths and file identifiers are visible only to authorized teachers.</div>
   </section>
@@ -166,19 +176,44 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const kb = n => n >= 1048576 ? (n/1048576).toFixed(2)+' MB' : n >= 1024 ? Math.round(n/1024)+' KB' : n+' B';
 const deleteDialog = document.getElementById('deleteDialog');
 let pendingDeleteId = null;
+let allRecordings = [];
+const sectionFilterEl = document.getElementById('sectionFilter');
 async function api(q, options = {}){ const r = await fetch('recording-api.php?'+q, options); let d={}; try{d=await r.json();}catch(e){} return d; }
-async function load(){
-  const d = await api('view=list'); const tb = document.getElementById('rows');
-  if(!d.ok){ document.getElementById('recordingCount').textContent='Unable to load'; tb.innerHTML='<tr><td colspan="6" class="recordings-message"><i class="bx bx-error-circle"></i><strong>Could not load recordings</strong><span>Check your connection and try refreshing the page.</span></td></tr>'; return; }
-  document.getElementById('totalCount').textContent = d.recordings.length;
-  document.getElementById('totalSize').textContent = kb(d.recordings.reduce((sum, r) => sum + (+r.size_bytes || 0), 0));
-  document.getElementById('recordingCount').textContent = d.recordings.length + (d.recordings.length === 1 ? ' recording' : ' recordings');
-  if(!d.recordings.length){ document.getElementById('latestSaved').textContent='None yet'; tb.innerHTML='<tr><td colspan="6" class="recordings-message"><i class="bx bx-microphone"></i><strong>No recordings yet</strong><span>Student reading recordings will appear here after they are saved.</span></td></tr>'; return; }
-  document.getElementById('latestSaved').textContent = String(d.recordings[0].created_at || 'Saved').slice(0, 10);
-  tb.innerHTML = d.recordings.map(r => `<tr>
+function renderRecordings(){
+  const tb = document.getElementById('rows');
+  const selectedSection = sectionFilterEl ? sectionFilterEl.value : 'all';
+  const list = selectedSection === 'all'
+    ? allRecordings
+    : allRecordings.filter(r => (r.section_name || 'Unassigned') === selectedSection);
+
+  document.getElementById('totalCount').textContent = list.length;
+  document.getElementById('totalSize').textContent = kb(list.reduce((sum, r) => sum + (+r.size_bytes || 0), 0));
+  document.getElementById('recordingCount').textContent = list.length + (list.length === 1 ? ' recording' : ' recordings');
+  if(!list.length){
+    document.getElementById('latestSaved').textContent='None yet';
+    tb.innerHTML='<tr><td colspan="6" class="recordings-message"><i class="bx bx-microphone"></i><strong>No recordings yet</strong><span>Student reading recordings for this section will appear here after they are saved.</span></td></tr>';
+    return;
+  }
+  document.getElementById('latestSaved').textContent = String(list[0].created_at || 'Saved').slice(0, 10);
+  tb.innerHTML = list.map(r => `<tr>
     <td><div class="recording-student">${esc(r.student)}${r.section_name ? ' <span style="font-weight:700;color:var(--muted);font-size:11.5px;">(' + esc(r.section_name) + ')</span>' : ''}</div><div class="recording-book">${esc(r.book)}</div></td><td>${esc(r.created_at)}</td>
     <td><code class="recording-path">${esc(r.bucket)}/${esc(r.storage_key)}</code></td><td>${kb(+r.size_bytes)}</td><td><code class="recording-etag">${esc(r.etag)}</code></td>
     <td><div class="recording-actions"><button class="recording-verify" data-v="${r.id}" type="button"><i class="bx bx-check-circle"></i> Verify</button><button class="recording-play" data-p="${r.id}" type="button"><i class="bx bx-play"></i> Play</button><button class="recording-delete" data-remove="${Number(r.id)}" type="button" title="Delete recording"><i class="bx bx-trash"></i> Delete</button></div><div id="v${r.id}" class="recording-result"></div></td></tr>`).join('');
+}
+if (sectionFilterEl) sectionFilterEl.addEventListener('change', renderRecordings);
+async function load(){
+  const d = await api('view=list'); const tb = document.getElementById('rows');
+  if(!d.ok){ document.getElementById('recordingCount').textContent='Unable to load'; tb.innerHTML='<tr><td colspan="6" class="recordings-message"><i class="bx bx-error-circle"></i><strong>Could not load recordings</strong><span>Check your connection and try refreshing the page.</span></td></tr>'; return; }
+  allRecordings = Array.isArray(d.recordings) ? d.recordings : [];
+  if (sectionFilterEl) {
+    const prev = sectionFilterEl.value;
+    const sections = Array.from(new Set(allRecordings.map(r => r.section_name || 'Unassigned')))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+    sectionFilterEl.innerHTML = '<option value="all">All Sections</option>' +
+      sections.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    sectionFilterEl.value = sections.includes(prev) ? prev : 'all';
+  }
+  renderRecordings();
 }
 document.getElementById('rows').addEventListener('click', async e => {
   const button = e.target.closest('button'); if (!button) return;
