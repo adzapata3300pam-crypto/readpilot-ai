@@ -86,6 +86,67 @@ $teacherId = (int) $student['teacher_id'];
 $sectionId = (int) $student['section_id'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (($_GET['view'] ?? '') === 'practice') {
+        $sessStmt = $pdo->prepare(
+            'SELECT book, wpm, accuracy, tricky_words, reading_details, created_at
+             FROM reading_sessions
+             WHERE student_id = ? AND teacher_id = ?
+             ORDER BY created_at DESC
+             LIMIT 10'
+        );
+        $sessStmt->execute([$studentId, $teacherId]);
+        $recentSessions = $sessStmt->fetchAll();
+
+        $trickyCounts = [];
+        $phonicsCounts = [];
+        foreach ($recentSessions as $sess) {
+            $details = json_decode((string) ($sess['reading_details'] ?? ''), true);
+            if (is_array($details)) {
+                if (!empty($details['words']) && is_array($details['words'])) {
+                    foreach ($details['words'] as $w) {
+                        $word = strtolower(trim((string) ($w['word'] ?? '')));
+                        if ($word !== '') {
+                            $trickyCounts[$word] = ($trickyCounts[$word] ?? 0) + max(1, (int) ($w['attempts'] ?? 1));
+                        }
+                    }
+                }
+                if (!empty($details['phonicsSummary']) && is_array($details['phonicsSummary'])) {
+                    foreach ($details['phonicsSummary'] as $tag => $counts) {
+                        $struggled = (int) ($counts['struggled'] ?? 0);
+                        if ($struggled > 0) {
+                            $phonicsCounts[$tag] = ($phonicsCounts[$tag] ?? 0) + $struggled;
+                        }
+                    }
+                }
+            }
+            $rawTricky = preg_split('/[,;\n]+/', (string) ($sess['tricky_words'] ?? '')) ?: [];
+            foreach ($rawTricky as $tw) {
+                $word = strtolower(trim($tw));
+                if ($word !== '' && !isset($trickyCounts[$word])) {
+                    $trickyCounts[$word] = 1;
+                }
+            }
+        }
+        arsort($trickyCounts);
+        arsort($phonicsCounts);
+
+        $trickyList = [];
+        foreach (array_slice($trickyCounts, 0, 20, true) as $word => $weight) {
+            $trickyList[] = ['word' => $word, 'weight' => $weight];
+        }
+
+        student_portal_response([
+            'student' => [
+                'id' => $studentId,
+                'name' => $student['name'],
+                'section' => $student['section_name'],
+            ],
+            'tricky_words' => $trickyList,
+            'phonics_focus' => $phonicsCounts,
+            'session_count' => count($recentSessions),
+        ]);
+    }
+
     $resourceId = filter_var($_GET['resource_id'] ?? null, FILTER_VALIDATE_INT);
     if ($resourceId) {
         $reading = $pdo->prepare(

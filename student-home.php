@@ -46,6 +46,9 @@ $student = current_student();
     <h1 id="welcomeTitle">Your readings</h1>
     <p id="sectionLabel">Loading your classroom…</p>
     <div id="levelBadgeWrap" hidden><span class="level-pill" id="levelBadge"></span></div>
+    <div style="margin-top:12px;">
+      <a href="practice.php" style="display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:12px;background:#3f7d4a;color:#fff;font-weight:800;font-size:13px;text-decoration:none;"><i class='bx bxs-volume-full'></i> Phonics &amp; Sound Cue Practice</a>
+    </div>
   </section>
   <section class="reading-grid" id="readingGrid" aria-live="polite"></section>
   <div class="student-message" id="studentMessage" role="status">Loading your assigned readings…</div>

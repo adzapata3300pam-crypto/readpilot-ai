@@ -717,10 +717,22 @@
         const compPct = compTotalSum > 0 ? Math.round((compScoreSum / compTotalSum) * 100) : null;
         const compLevel = compPct !== null ? philIriCompLevel(compPct) : null;
         const readingProfile = philIriProfile(philIri, compLevel);
+        const orderedAsc = [...studentSessions].sort((a, b) => a.ts - b.ts);
+        const baselineSession = orderedAsc.length >= 2 ? orderedAsc[0] : null;
+        const latestSession = orderedAsc.length >= 2 ? orderedAsc[orderedAsc.length - 1] : null;
+        const growthSummary = (baselineSession && latestSession)
+          ? {
+              wpmDelta: latestSession.wpm - baselineSession.wpm,
+              accDelta: latestSession.accuracy - baselineSession.accuracy,
+              fromLevel: philIriLevel(baselineSession.accuracy).label,
+              toLevel: philIriLevel(latestSession.accuracy).label
+            }
+          : null;
         return {
           student, sessionsCount: current.length, wpm, accuracy, trendPct, status, philIri,
           totalWordsRead, totalDurationSec,
           quizCount: studentQuizzes.length, compScoreSum, compTotalSum, compPct, compLevel, readingProfile,
+          growthSummary,
           recommendations: recommendReading(student, current.length ? current : studentSessions)
         };
       });
@@ -1048,6 +1060,7 @@
           </td>
           <td class="num">
             ${s.sessionsCount ? (s.trendPct===null?'—':`<span class="trend-pill ${s.trendPct>0?'up':(s.trendPct<0?'down':'flat')}">${s.trendPct>0?'▲':(s.trendPct<0?'▼':'—')} ${Math.abs(s.trendPct)}%</span>`) : '—'}
+            ${s.growthSummary ? `<span class="wpm-calc-sub" title="Baseline vs Latest Session">1st→Latest: ${s.growthSummary.wpmDelta>=0?'+':''}${s.growthSummary.wpmDelta} WPM, ${s.growthSummary.accDelta>=0?'+':''}${s.growthSummary.accDelta}%</span>` : ''}
           </td>
           <td>
             ${s.student.ai_progress_status
