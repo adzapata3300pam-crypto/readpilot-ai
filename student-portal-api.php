@@ -116,8 +116,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         student_portal_response(['resource' => $resource]);
     }
 
-    assign_beginner_starter_if_needed($pdo, $teacherId, $studentId);
-
     $metricsStmt = $pdo->prepare('SELECT wpm, accuracy, sessions_count FROM students WHERE id = ? AND teacher_id = ? LIMIT 1');
     $metricsStmt->execute([$studentId, $teacherId]);
     $metrics = $metricsStmt->fetch() ?: ['wpm' => 0, 'accuracy' => 0, 'sessions_count' => 0];

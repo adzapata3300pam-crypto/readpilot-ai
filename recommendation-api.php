@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth-guard.php';
 require_once __DIR__ . '/ai-eval-helper.php';
-require_teacher();
 header('Content-Type: application/json');
-
-$pdo = db();
-$teacherId = (int) current_user()['id'];
 
 function recommendation_response(array $data, int $status = 200): never
 {
@@ -16,6 +12,16 @@ function recommendation_response(array $data, int $status = 200): never
     echo json_encode($data);
     exit;
 }
+
+$user = current_user();
+if (!$user || ($user['role'] ?? '') !== 'teacher') {
+    recommendation_response([
+        'error' => 'Your teacher session expired (or you signed in as a student in this same browser). Please sign in as a teacher again.',
+    ], 401);
+}
+
+$pdo = db();
+$teacherId = (int) $user['id'];
 
 try {
     $pdo->exec("CREATE TABLE IF NOT EXISTS recommendations (
