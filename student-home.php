@@ -113,6 +113,7 @@ $student = current_student();
         studentId: window.READPILOT_STUDENT.id,
         studentName: window.READPILOT_STUDENT.name
       }));
+      window.__rpNavigating = true;
       window.location.href = 'reading.php';
     } catch (error) {
       button.disabled = false;
@@ -163,6 +164,7 @@ $student = current_student();
       const result = await response.json();
       if (!response.ok) {
         if (response.status === 401) {
+          window.__rpNavigating = true;
           window.location.href = 'student-join.php';
           return;
         }
@@ -185,7 +187,16 @@ $student = current_student();
   loadReadings();
   setInterval(() => {
     fetch('student-portal-api.php?ping=1').catch(() => {});
-  }, 45000);
+  }, 30000);
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a[href]');
+    if (link && link.origin === window.location.origin) window.__rpNavigating = true;
+  });
+  window.addEventListener('pagehide', (e) => {
+    if (!e.persisted && !window.__rpNavigating && navigator.sendBeacon) {
+      navigator.sendBeacon('student-logout.php?beacon=1');
+    }
+  });
 </script>
 </body>
 </html>

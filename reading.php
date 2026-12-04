@@ -769,6 +769,7 @@ $studentMode = current_student() !== null;
       }, 30000);
 
       document.querySelector('.exit-btn').addEventListener('click', () => {
+        window.__rpNavigating = true;
         const body = activityData('leave_reading');
         if (navigator.sendBeacon) {
           navigator.sendBeacon('student-portal-api.php', body);
@@ -1122,7 +1123,7 @@ $studentMode = current_student() !== null;
       row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end';
       const skip = document.createElement('button');
       skip.className = 'rec-chip show'; skip.textContent = 'Continue without saving';
-      skip.onclick = () => { window.location.href = 'results.php'; };
+      skip.onclick = () => { window.__rpNavigating = true; window.location.href = 'results.php'; };
       const again = document.createElement('button');
       again.className = 'rec-chip show'; again.textContent = 'Try again';
       again.onclick = () => { box.remove(); retry(); };
@@ -1133,6 +1134,7 @@ $studentMode = current_student() !== null;
       const retry = () => saveSessionAndLeave(wpm, accuracy, uniqueTricky, readingDetails);
       try {
         if (!session.studentId){
+          window.__rpNavigating = true;
           window.location.href = 'results.php';   // demo/test story with nothing to save
           return;
         }
@@ -1184,6 +1186,7 @@ $studentMode = current_student() !== null;
           fd.append('audio', audioBlob, 'reading-' + savedSessionId + '.' + ext);
           await fetch('recording-api.php?view=upload', { method: 'POST', body: fd }).catch(() => {});
         }
+        window.__rpNavigating = true;
         window.location.href = 'results.php' + (savedSessionId ? '?session_id=' + encodeURIComponent(savedSessionId) : '');
       } catch (e) {
         showSessionSaveProblem(e.message || 'Something went wrong.', retry);
@@ -2036,6 +2039,17 @@ $studentMode = current_student() !== null;
     updateStruggleBadge();
     setMode('automatic');
 
+    if (IS_STUDENT_READER){
+      document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[href]');
+        if (link && link.origin === window.location.origin) window.__rpNavigating = true;
+      });
+      window.addEventListener('pagehide', (e) => {
+        if (!e.persisted && !window.__rpNavigating && navigator.sendBeacon) {
+          navigator.sendBeacon('student-logout.php?beacon=1');
+        }
+      });
+    }
   </script>
   <script src="shared-ui.js"></script>
 </body>

@@ -27,6 +27,10 @@ if (is_array($sessionStudent) && !empty($sessionStudent['id'])) {
 }
 
 unset($_SESSION['readpilot_student']);
+if (isset($_GET['beacon'])) {
+    http_response_code(204);
+    exit;
+}
 session_regenerate_id(true);
 header('Location: student-join.php');
 exit;

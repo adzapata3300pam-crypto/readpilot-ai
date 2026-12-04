@@ -582,8 +582,20 @@ $studentMode = current_student() !== null;
 
   /* ---------- Read Again: send the student back into the same story ---------- */
   document.getElementById('readAgainBtn').addEventListener('click', () => {
+    window.__rpNavigating = true;
     window.location.href = 'reading.php';
   });
+  if (IS_STUDENT_RESULT){
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a[href]');
+      if (link && link.origin === window.location.origin) window.__rpNavigating = true;
+    });
+    window.addEventListener('pagehide', (e) => {
+      if (!e.persisted && !window.__rpNavigating && navigator.sendBeacon) {
+        navigator.sendBeacon('student-logout.php?beacon=1');
+      }
+    });
+  }
 </script>
 
 </body>
