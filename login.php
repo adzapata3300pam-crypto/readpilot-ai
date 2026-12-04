@@ -291,8 +291,13 @@ if (!is_array($requestDraft)) {
       <!-- ---------- LOG IN VIEW ---------- -->
       <div class="form-view active" id="view-login">
         <div class="auth-heading">
+          <?php if (($_GET['role'] ?? '') === 'admin'): ?>
+          <h1>Admin <span class="accent">Console</span></h1>
+          <p>Sign in with your administrator account</p>
+          <?php else: ?>
           <h1>Welcome to <span class="accent">ReadPilot!</span></h1>
           <p>Sign in to get started</p>
+          <?php endif; ?>
         </div>
         <div class="divider-row">
           <div class="line"></div><span>Sign in with email</span><div class="line"></div>

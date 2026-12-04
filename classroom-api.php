@@ -156,6 +156,7 @@ try {
         }
 
         $pdo->commit();
+        log_audit($pdo, $teacherId, 'classroom_pins_generated', 'Generated ' . count($generatedPins) . ' student PIN(s) for section #' . $sectionId);
         classroom_response(['ok' => true, 'students' => $generatedPins]);
     }
 
@@ -187,6 +188,7 @@ try {
              ON DUPLICATE KEY UPDATE pin_hash = VALUES(pin_hash), updated_at = CURRENT_TIMESTAMP'
         );
         $savePin->execute([$studentId, $pinHash]);
+        log_audit($pdo, $teacherId, 'student_pin_generated', 'Generated 6-digit PIN for student #' . $studentId);
 
         classroom_response(['ok' => true, 'pin' => $pin]);
     }
@@ -227,6 +229,7 @@ try {
         $save->execute([$teacherId, $sectionId, hash('sha256', $code)]);
         $classroomId = (int) $pdo->lastInsertId();
         $pdo->commit();
+        log_audit($pdo, $teacherId, 'classroom_opened', 'Opened 8-hour classroom access for section #' . $sectionId);
 
         classroom_response([
             'ok' => true,
@@ -253,6 +256,7 @@ try {
         if ($close->rowCount() !== 1) {
             classroom_response(['error' => 'That classroom is already closed or unavailable.'], 404);
         }
+        log_audit($pdo, $teacherId, 'classroom_closed', 'Closed classroom access #' . $classroomId);
 
         classroom_response(['ok' => true]);
     }

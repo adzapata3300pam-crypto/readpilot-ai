@@ -803,6 +803,7 @@ try {
             $insertStudent->execute([$teacherId, $student['section_id'], $student['name'], '#6fbf5a', '', '']);
         }
         $pdo->commit();
+        log_audit($pdo, $teacherId, 'import_students', 'Imported ' . count($studentsToInsert) . ' student(s) from spreadsheet');
         json_response(['ok' => true, 'imported' => count($studentsToInsert)]);
     }
 
@@ -852,6 +853,7 @@ try {
                     ->execute([$teacherId, (int) $resId, $id]);
             }
         }
+        log_audit($pdo, $teacherId, 'student_saved', 'Saved student "' . $name . '" (reading: ' . ($book !== '' ? $book : 'Not set') . ')');
         json_response(['ok' => true, 'id' => $id, 'book' => $book]);
     }
     if ($action === 'update_student_book') {
@@ -869,6 +871,7 @@ try {
                     ->execute([$teacherId, (int) $resId, $id]);
             }
         }
+        log_audit($pdo, $teacherId, 'student_book_updated', 'Set currently reading for student #' . $id . ' to "' . ($book !== '' ? $book : 'Not set') . '"');
         json_response(['ok' => true, 'id' => $id, 'book' => $book]);
     }
     // NEW: rename a student (name only). Used by the "Edit name" button in the student profile pop-up.
@@ -900,6 +903,7 @@ try {
         $deactivationNote = 'Deactivated ' . date('Y-m-d H:i') . ': ' . $reason;
         $notes = $note === '' ? $deactivationNote : $note . "\n" . $deactivationNote;
         $pdo->prepare('UPDATE students SET status = \'inactive\', notes = ? WHERE id = ? AND teacher_id = ?')->execute([$notes, $id, $teacherId]);
+        log_audit($pdo, $teacherId, 'student_deactivated', 'Deactivated student #' . $id . ($reason !== '' ? ' (' . $reason . ')' : ''));
         json_response(['ok' => true]);
     }
     if ($action === 'update_sections') {
@@ -924,6 +928,7 @@ try {
         if ($duplicate->fetchColumn()) json_response(['error' => 'That section already exists'], 409);
         $statement = $pdo->prepare('INSERT INTO sections (teacher_id, name) VALUES (?, ?)');
         $statement->execute([$teacherId, $name]);
+        log_audit($pdo, $teacherId, 'section_added', 'Created section "' . $name . '"');
         json_response(['ok' => true, 'id' => (int) $pdo->lastInsertId()]);
     }
     if ($action === 'save_note') {
@@ -1136,6 +1141,7 @@ try {
         $resourceCheck->execute([$resourceId]);
         if (!$resourceCheck->fetchColumn()) json_response(['error' => 'Resource not found'], 404);
         $pdo->prepare('INSERT INTO resource_assignments (teacher_id, resource_id, student_id) VALUES (?, ?, ?)')->execute([$teacherId, $resourceId, $studentId]);
+        log_audit($pdo, $teacherId, 'resource_assigned', 'Assigned resource #' . $resourceId . ' to student #' . $studentId);
         json_response(['ok' => true]);
     }
     if ($action === 'delete_resource') {
@@ -1172,6 +1178,7 @@ try {
         $material = $pdo->prepare('INSERT INTO resource_materials (resource_id, teacher_id, file_name, mime_type, content_text) VALUES (?, ?, ?, ?, ?)');
         $material->execute([$resourceId, $teacherId, trim((string) ($_POST['file_name'] ?? $title)), trim((string) ($_POST['mime_type'] ?? 'text/plain')), $content]);
         $pdo->commit();
+        log_audit($pdo, $teacherId, 'resource_uploaded', 'Uploaded reading resource "' . $savedTitle . '"');
         json_response(['ok' => true, 'id' => $resourceId, 'title' => $savedTitle]);
     }
     if ($action === 'save_quiz') {

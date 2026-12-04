@@ -192,6 +192,7 @@ if ($apiRequest) {
       if (!$recording) $respond(['ok' => false, 'error' => 'Recording not found.'], 404);
       delete_recording_object((string) $recording['storage_key']);
       $pdo->prepare('DELETE FROM session_recordings WHERE id = ? AND teacher_id = ?')->execute([(int) $recordingId, $teacherId]);
+      log_audit($pdo, $teacherId, 'recording_deleted', 'Deleted cloud recording #' . (int) $recordingId);
       $respond(['ok' => true]);
     }
 

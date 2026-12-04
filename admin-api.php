@@ -81,6 +81,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['view'] ?? '') === 'teacher_a
             INNER JOIN users u ON u.id = ra.teacher_id AND u.role = 'teacher'
             INNER JOIN resources r ON r.id = ra.resource_id
             INNER JOIN students s ON s.id = ra.student_id
+
+            UNION ALL
+
+            SELECT
+                'roster' AS kind,
+                u.full_name AS teacherName,
+                u.email AS teacherEmail,
+                CONCAT('Opened classroom access code for ', sec.name) AS summary,
+                c.created_at AS occurredAt
+            FROM classroom_access_codes c
+            INNER JOIN users u ON u.id = c.teacher_id AND u.role = 'teacher'
+            INNER JOIN sections sec ON sec.id = c.section_id
          ) activity
          ORDER BY activity.occurredAt DESC
          LIMIT 250"
@@ -90,7 +102,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['view'] ?? '') === 'teacher_a
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['view'] ?? '') === 'audit') {
-    $statement = $pdo->query('SELECT al.action, al.details, al.created_at, COALESCE(u.full_name, \'System\') AS actor FROM audit_logs al LEFT JOIN users u ON u.id = al.user_id ORDER BY al.created_at DESC LIMIT 100');
+    $statement = $pdo->query(
+        "SELECT al.action, al.details, al.created_at,
+                COALESCE(u.full_name, 'System') AS actor,
+                COALESCE(u.role, 'system') AS actor_role,
+                COALESCE(u.email, '') AS actor_email
+         FROM audit_logs al
+         LEFT JOIN users u ON u.id = al.user_id
+         ORDER BY al.created_at DESC
+         LIMIT 250"
+    );
     echo json_encode(['audit' => $statement->fetchAll()]);
     exit;
 }

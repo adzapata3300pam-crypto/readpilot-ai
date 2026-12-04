@@ -126,6 +126,7 @@ try {
         if ($skill === '' || $notes === '') recommendation_response(['error' => 'Skill focus and practice notes are required'], 422);
         $statement = $pdo->prepare('INSERT INTO recommendations (teacher_id, student_id, source, status, related_book, skill_focus, practice_notes) VALUES (?, ?, \'manual\', \'pending\', ?, ?, ?)');
         $statement->execute([$teacherId, $studentId, trim((string) ($_POST['related_book'] ?? '')), $skill, $notes]);
+        log_audit($pdo, $teacherId, 'recommendation_created', 'Created manual recommendation for student #' . $studentId . ' (' . $skill . ')');
         recommendation_response(['ok' => true, 'id' => (int) $pdo->lastInsertId()]);
     }
 
@@ -146,6 +147,7 @@ try {
             );
             $assignStmt->execute([$teacherId, (int) $recRow['recommended_resource_id'], (int) $recRow['student_id']]);
         }
+        log_audit($pdo, $teacherId, 'recommendation_' . $status, 'Updated recommendation #' . $id . ' to ' . $status . ' for student #' . (int) $recRow['student_id']);
         recommendation_response(['ok' => true]);
     }
 

@@ -99,7 +99,7 @@
         </div>
         <div class="date-pill">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-          Aug 21, 2026
+          <?= date('M j, Y') ?>
         </div>
       </div>
     </div>
@@ -108,8 +108,9 @@
       <div class="controls">
         <div class="tabs">
           <div class="tab active" data-filter="all">All Events</div>
+          <div class="tab" data-filter="teacher">Teacher Actions</div>
           <div class="tab" data-filter="user">User Management</div>
-          <div class="tab" data-filter="roster">Roster Changes</div>
+          <div class="tab" data-filter="roster">Roster &amp; Classroom</div>
           <div class="tab" data-filter="login">Login Activity</div>
         </div>
         <div class="controls-right">
@@ -273,13 +274,23 @@
       result.audit.forEach(function(item){
         var row = document.createElement('div');
         row.className = 'audit-row';
-        row.dataset.type = item.action.indexOf('login') !== -1 || item.action.indexOf('logout') !== -1 ? 'login' : item.action.indexOf('student') !== -1 || item.action.indexOf('section') !== -1 ? 'roster' : 'user';
-        row.innerHTML = '<div class="audit-icon update"><i class="bx bx-history"></i></div><div class="audit-body"><div class="audit-text"></div><div class="audit-meta"><span class="audit-tag"></span> Database activity</div></div><div class="audit-time"></div>';
+        var act = String(item.action || '').toLowerCase();
+        var role = String(item.actor_role || '').toLowerCase();
+        if (act.indexOf('login') !== -1 || act.indexOf('logout') !== -1) row.dataset.type = 'login';
+        else if (act.indexOf('student') !== -1 || act.indexOf('section') !== -1 || act.indexOf('classroom') !== -1) row.dataset.type = 'roster';
+        else if (role === 'teacher' || act.indexOf('resource') !== -1 || act.indexOf('recommendation') !== -1 || act.indexOf('recording') !== -1) row.dataset.type = 'teacher';
+        else row.dataset.type = 'user';
+
+        row.innerHTML = '<div class="audit-icon update"><i class="bx bx-history"></i></div><div class="audit-body"><div class="audit-text"></div><div class="audit-meta"><span class="audit-tag"></span> <span class="audit-role-label"></span></div></div><div class="audit-time"></div>';
         row.querySelector('.audit-text').textContent = item.actor + ' · ' + item.details;
         row.querySelector('.audit-tag').textContent = item.action;
-        row.querySelector('.audit-time').textContent = new Date(item.created_at).toLocaleString();
+        row.querySelector('.audit-role-label').textContent = role ? ('Role: ' + role) : '';
+        var parsedDate = new Date(String(item.created_at || '').replace(' ', 'T') + (String(item.created_at || '').includes('T') ? '' : 'Z'));
+        row.querySelector('.audit-time').textContent = isNaN(parsedDate.getTime()) ? String(item.created_at || '') : parsedDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
         if (footer) panel.insertBefore(row, footer); else panel.appendChild(row);
       });
+      var countEl = document.getElementById('auditResultsCount');
+      if (countEl) countEl.textContent = result.audit.length + ' events';
     }).catch(function(){});
   </script>
 </body>

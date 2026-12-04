@@ -70,6 +70,20 @@ if (isset($_GET['keepalive']) && basename((string) ($_SERVER['SCRIPT_FILENAME'] 
     exit;
 }
 
+function log_audit(PDO $pdo, ?int $userId, string $action, string $details): void
+{
+    try {
+        $pdo->prepare('INSERT INTO audit_logs (user_id, action, details) VALUES (?, ?, ?)')
+            ->execute([
+                $userId,
+                mb_substr($action, 0, 80, 'UTF-8'),
+                mb_substr($details, 0, 500, 'UTF-8'),
+            ]);
+    } catch (Throwable $e) {
+        error_log('Audit log write failed: ' . $e->getMessage());
+    }
+}
+
 function current_user(): ?array
 {
     static $loaded = false;
