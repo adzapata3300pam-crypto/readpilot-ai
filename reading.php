@@ -1428,8 +1428,52 @@ $studentMode = current_student() !== null;
       ['ant', 'aunt'],
       ['toe', 'tow'],
       ['row', 'roe'],
-      ['threw', 'through']
+      ['threw', 'through'],
+      ['ms', 'miss', 'miz'],
+      ['mrs', 'missus', 'misses', 'missis'],
+      ['mr', 'mister'],
+      ['dr', 'doctor'],
+      ['st', 'saint', 'street'],
+      ['jr', 'junior'],
+      ['sr', 'senior'],
+      ['mt', 'mount', 'mountain'],
+      ['ave', 'avenue'],
+      ['rd', 'road']
     ];
+    const CONTRACTION_EXPANSIONS = {
+      "dont": "donot",
+      "cant": "cannot",
+      "wont": "willnot",
+      "its": "itis",
+      "hes": "heis",
+      "shes": "sheis",
+      "thats": "thatis",
+      "whats": "whatis",
+      "theres": "thereis",
+      "heres": "hereis",
+      "lets": "letus",
+      "im": "iam",
+      "youre": "youare",
+      "were": "weare",
+      "theyre": "theyare",
+      "ive": "ihave",
+      "weve": "wehave",
+      "theyve": "theyhave",
+      "youve": "youhave",
+      "ill": "iwill",
+      "well": "wewill",
+      "theyll": "theywill",
+      "youll": "youwill",
+      "didnt": "didnot",
+      "doesnt": "doesnot",
+      "isnt": "isnot",
+      "arent": "arenot",
+      "wasnt": "wasnot",
+      "werent": "werenot",
+      "couldnt": "couldnot",
+      "wouldnt": "wouldnot",
+      "shouldnt": "shouldnot"
+    };
     const HOMOPHONE_MAP = new Map();
     HOMOPHONE_GROUPS.forEach((group, idx) => {
       group.forEach(w => HOMOPHONE_MAP.set(w, idx));
@@ -1460,16 +1504,47 @@ $studentMode = current_student() !== null;
     }
     function soundsLikeMatch(spoken, target){
       if (!spoken || !target) return false;
-      if (spoken === target) return true;
-      const h1 = HOMOPHONE_MAP.get(spoken);
-      if (h1 !== undefined && h1 === HOMOPHONE_MAP.get(target)) return true;
-      if (accentKey(spoken) === accentKey(target)) return true;
-      const shorter = Math.min(spoken.length, target.length);
-      const longer = Math.max(spoken.length, target.length);
-      if (shorter >= 3 && shorter / longer >= 0.75 && editDistance(spoken, target) <= 1) return true;
-      if (shorter >= 4 && shorter / longer >= 0.8 && editDistance(spoken, target) <= 1) return true;
-      if (target.length >= 8 && spoken.length >= 8 && editDistance(spoken, target) <= 2) return true;
-      return shorter >= 3 && longer >= 4 && longer - shorter <= 1 && consonantSignature(spoken) === consonantSignature(target);
+      const s = spoken.replace(/'/g, '');
+      const t = target.replace(/'/g, '');
+      if (s === t) return true;
+      const h1 = HOMOPHONE_MAP.get(s);
+      if (h1 !== undefined && h1 === HOMOPHONE_MAP.get(t)) return true;
+      if (CONTRACTION_EXPANSIONS[t] === s || CONTRACTION_EXPANSIONS[s] === t) return true;
+      if (accentKey(s) === accentKey(t)) return true;
+      const shorter = Math.min(s.length, t.length);
+      const longer = Math.max(s.length, t.length);
+      if (shorter >= 3 && shorter / longer >= 0.75 && editDistance(s, t) <= 1) return true;
+      if (shorter >= 4 && shorter / longer >= 0.8 && editDistance(s, t) <= 1) return true;
+      if (s.length >= 6 && t.length >= 6 && editDistance(s, t) <= 2 && shorter / longer >= 0.75) return true;
+      return shorter >= 3 && longer >= 4 && longer - shorter <= 1 && consonantSignature(s) === consonantSignature(t);
+    }
+
+    function matchSpokenAt(altWordsList, idx, targetRaw){
+      const targetNorm = normalizeWord(targetRaw);
+      if (!targetNorm) return { matched: false, consumed: 0 };
+
+      // 1-word match across all recognizer alternatives
+      if (altWordsList.some(words => words[idx] && soundsLikeMatch(words[idx], targetNorm))){
+        return { matched: true, consumed: 1 };
+      }
+
+      // 2-word match: contractions ("don't" -> "do not"), possessives ("Cortiz's" -> "cortez is"),
+      // or compound/hyphenated words ("classroom" -> "class room")
+      for (const words of altWordsList){
+        if (!words[idx] || !words[idx + 1]) continue;
+        const combined = words[idx] + words[idx + 1];
+        if (soundsLikeMatch(combined, targetNorm)){
+          return { matched: true, consumed: 2 };
+        }
+        if (targetNorm.endsWith("'s") || targetNorm.endsWith("s")){
+          const baseTarget = targetNorm.replace(/'s$/, '').replace(/s$/, '');
+          if (baseTarget.length >= 2 && soundsLikeMatch(words[idx], baseTarget) && /^(s|is|es|us)$/.test(words[idx + 1])){
+            return { matched: true, consumed: 2 };
+          }
+        }
+      }
+
+      return { matched: false, consumed: 0 };
     }
 
     async function startListening(opts = {}){
@@ -1643,17 +1718,17 @@ $studentMode = current_student() !== null;
           listenStatusEl.textContent = 'Hearing: "' + primaryWords.join(' ') + '"';
           let matchedCount = alreadyMatched;
           let unmatchedWord = '';
-          for (let idx = alreadyMatched; idx < primaryWords.length; idx++){
+          for (let idx = alreadyMatched; idx < primaryWords.length; ){
             const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
             if (!targetEl) break;
-            const targetNorm = normalizeWord(targetEl.textContent);
-            const matched = altWordsList.some(words => words[idx] && soundsLikeMatch(words[idx], targetNorm));
-            if (!matched){
+            const res = matchSpokenAt(altWordsList, idx, targetEl.textContent);
+            if (!res.matched){
               unmatchedWord = primaryWords[idx];
               break;
             }
             advanceMatchedWord(targetEl);
-            matchedCount = idx + 1;
+            idx += res.consumed;
+            matchedCount = idx;
           }
           interimMatchedPerResult.set(i, matchedCount);
 
@@ -1682,19 +1757,18 @@ $studentMode = current_student() !== null;
         if (!remaining.length) continue;
         listenStatusEl.textContent = 'Heard: "' + primaryWords.join(' ') + '"';
 
-        for (let offset = 0; offset < remaining.length; offset++){
-          const idx = alreadyMatched + offset;
-          const spokenWord = remaining[offset];
+        for (let idx = alreadyMatched; idx < primaryWords.length; ){
+          const spokenWord = primaryWords[idx];
           const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
           if (!targetEl) break;
-          const targetNorm = normalizeWord(targetEl.textContent);
-          const matched = altWordsList.some(words => words[idx] && soundsLikeMatch(words[idx], targetNorm));
+          const res = matchSpokenAt(altWordsList, idx, targetEl.textContent);
 
-          if (!matched){
+          if (!res.matched){
             recordWordMistake(spokenWord, targetEl);
             break;
           }
           advanceMatchedWord(targetEl);
+          idx += res.consumed;
         }
       }
     }
