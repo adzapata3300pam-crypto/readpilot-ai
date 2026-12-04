@@ -792,10 +792,10 @@ try {
 
         $pdo->beginTransaction();
         $insertStudent = $pdo->prepare(
-            'INSERT INTO students (teacher_id, section_id, name, color, book) VALUES (?, ?, ?, ?, ?)'
+            'INSERT INTO students (teacher_id, section_id, name, color, book, notes) VALUES (?, ?, ?, ?, ?, ?)'
         );
         foreach ($studentsToInsert as $student) {
-            $insertStudent->execute([$teacherId, $student['section_id'], $student['name'], '#6fbf5a', '']);
+            $insertStudent->execute([$teacherId, $student['section_id'], $student['name'], '#6fbf5a', '', '']);
         }
         $pdo->commit();
         json_response(['ok' => true, 'imported' => count($studentsToInsert)]);
@@ -819,8 +819,8 @@ try {
             $statement = $pdo->prepare('UPDATE students SET name = ?, section_id = ?, color = ?, book = ? WHERE id = ? AND teacher_id = ?');
             $statement->execute([$name, $sectionId, $color, $book, $id, $teacherId]);
         } else {
-            $statement = $pdo->prepare('INSERT INTO students (teacher_id, section_id, name, color, book) VALUES (?, ?, ?, ?, ?)');
-            $statement->execute([$teacherId, $sectionId, $name, $color, $book]);
+            $statement = $pdo->prepare('INSERT INTO students (teacher_id, section_id, name, color, book, notes) VALUES (?, ?, ?, ?, ?, ?)');
+            $statement->execute([$teacherId, $sectionId, $name, $color, $book, '']);
             $id = (int) $pdo->lastInsertId();
         }
         json_response(['ok' => true, 'id' => $id]);
