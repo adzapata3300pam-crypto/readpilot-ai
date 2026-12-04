@@ -1,4 +1,4 @@
-<?php require_once __DIR__ . '/auth-guard.php'; require_teacher(); ?>
+<?php require_once __DIR__ . '/auth-guard.php'; require_reader(); $studentMode = current_student() !== null; ?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -392,10 +392,12 @@
         <button class="theme-toggle" id="themeToggle" aria-label="Switch to light mode">
           <i class='bx bx-sun' id="themeIcon"></i>
         </button>
+        <?php if (!$studentMode): ?>
         <button class="teacher-chip" id="teacherBtn">
           <i class='bx bx-edit-alt'></i> Build Your Own Quiz
         </button>
-        <a class="exit-btn" href="resources.php">
+        <?php endif; ?>
+        <a class="exit-btn" href="<?= $studentMode ? 'student-home.php' : 'resources.php' ?>">
           <i class='bx bx-x'></i> Exit
         </a>
       </div>
@@ -454,6 +456,8 @@
 
 <script src="default-quizzes.js"></script>
 <script>
+  const IS_STUDENT_QUIZ = <?= $studentMode ? 'true' : 'false' ?>;
+  const QUIZ_CSRF_TOKEN = <?= json_encode(csrf_token(), JSON_HEX_TAG | JSON_HEX_AMP) ?>;
   /* =====================================================================
      Theme — shared with reading.php / results.php
   ===================================================================== */
@@ -745,7 +749,7 @@
           <button class="qr-btn secondary" id="retakeBtn"><i class='bx bx-refresh'></i> Retake Quiz</button>
           <button class="qr-btn secondary" id="readAgainBtn"><i class='bx bx-book-open'></i> Read Again</button>
           <a class="qr-btn report full" id="quizReportBtn" href="#" hidden><i class='bx bx-file'></i> View Quiz Report</a>
-          <a class="qr-btn primary full" href="resources.php"><i class='bx bx-library'></i> Back to Library</a>
+          <a class="qr-btn primary full" href="${IS_STUDENT_QUIZ ? 'student-home.php' : 'resources.php'}"><i class='bx bx-library'></i> ${IS_STUDENT_QUIZ ? 'Back to My Readings' : 'Back to Library'}</a>
           <div class="qr-save-status" id="quizSaveStatus" aria-live="polite"></div>
         </div>
       </div>
@@ -760,23 +764,32 @@
       try { sessionStorage.setItem('readpilot-reading-session', JSON.stringify(story)); } catch (e) {}
       window.location.href = 'reading.php';
     });
-    if (story.studentId) {
+    if (story.studentId || IS_STUDENT_QUIZ) {
       const qParams = new URLSearchParams(window.location.search);
       const sessId = qParams.get('session_id') || (story && story.sessionId) || '';
-      const postBody = {action:'record_quiz', student_id:story.studentId, title:story.title, score:score, total_questions:total};
+      const postBody = {action:'record_quiz', title:story.title, score:score, total_questions:total};
+      if (IS_STUDENT_QUIZ) {
+        postBody.csrf_token = QUIZ_CSRF_TOKEN;
+      } else {
+        postBody.student_id = story.studentId;
+      }
       if (sessId) postBody.session_id = sessId;
       const saveStatus = document.getElementById('quizSaveStatus');
       saveStatus.textContent = 'Saving quiz result and preparing the teacher report…';
-      fetch('student-api.php', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(postBody)})
+      fetch(IS_STUDENT_QUIZ ? 'student-portal-api.php' : 'student-api.php', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams(postBody)})
         .then(response=>response.json().then(data=>({ok:response.ok,data})))
         .then(result=>{
           if(!result.ok || !result.data.ok || !result.data.quiz_report_id){
             throw new Error(result.data.error || 'Could not save this quiz report.');
           }
-          const reportLink = document.getElementById('quizReportBtn');
-          reportLink.href = 'quiz-report.php?attempt_id=' + encodeURIComponent(result.data.quiz_report_id);
-          reportLink.hidden = false;
-          saveStatus.textContent = 'Quiz report saved for the teacher.';
+          if (!IS_STUDENT_QUIZ) {
+            const reportLink = document.getElementById('quizReportBtn');
+            reportLink.href = 'quiz-report.php?attempt_id=' + encodeURIComponent(result.data.quiz_report_id);
+            reportLink.hidden = false;
+            saveStatus.textContent = 'Quiz report saved for the teacher.';
+          } else {
+            saveStatus.textContent = 'Quiz result saved for your teacher!';
+          }
         })
         .catch(error=>{
           saveStatus.textContent = error.message + ' Please notify the teacher so the quiz can be saved.';
@@ -811,7 +824,8 @@
   }
   function closeBuilder(){ builderPanel.classList.remove('show'); }
 
-  document.getElementById('teacherBtn').addEventListener('click', openBuilder);
+  const teacherBtnEl = document.getElementById('teacherBtn');
+  if (teacherBtnEl) teacherBtnEl.addEventListener('click', openBuilder);
   document.getElementById('closeBuilder').addEventListener('click', closeBuilder);
 
   function renderBuilderList(){

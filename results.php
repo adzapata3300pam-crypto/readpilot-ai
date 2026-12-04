@@ -376,10 +376,10 @@ $studentMode = current_student() !== null;
 
       <div class="results-actions">
         <button class="res-btn secondary" id="readAgainBtn"><i class='bx bx-refresh'></i> Read Again</button>
+        <a class="res-btn secondary" id="quizBtn" href="quiz.php"><i class='bx bx-brain'></i> Take Quiz</a>
         <?php if ($studentMode): ?>
         <a class="res-btn primary" href="student-home.php"><i class='bx bx-book-open'></i> My Readings</a>
         <?php else: ?>
-        <a class="res-btn secondary" id="quizBtn" href="quiz.php"><i class='bx bx-brain'></i> Take Quiz</a>
         <a class="res-btn primary" id="progressBtn" href="reports.php"><i class='bx bx-bar-chart-alt-2'></i> Reports</a>
         <?php endif; ?>
       </div>

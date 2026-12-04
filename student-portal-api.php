@@ -178,8 +178,30 @@ if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
 }
 
 $action = (string) ($_POST['action'] ?? '');
-if (!in_array($action, ['start_reading', 'heartbeat', 'leave_reading', 'record_session'], true)) {
+if (!in_array($action, ['start_reading', 'heartbeat', 'leave_reading', 'record_session', 'record_quiz'], true)) {
     student_portal_response(['error' => 'Unknown reading action.'], 400);
+}
+
+if ($action === 'record_quiz') {
+    $title = trim((string) ($_POST['title'] ?? 'Quiz'));
+    $score = max(0, (int) ($_POST['score'] ?? 0));
+    $total = max(0, (int) ($_POST['total_questions'] ?? 0));
+    $sessionId = filter_input(INPUT_POST, 'session_id', FILTER_VALIDATE_INT) ?: null;
+    if ($total < 1) {
+        student_portal_response(['error' => 'Quiz total questions must be at least 1.'], 422);
+    }
+    if (!$sessionId) {
+        $recentSess = $pdo->prepare('SELECT id FROM reading_sessions WHERE teacher_id = ? AND student_id = ? AND (book = ? OR ? LIKE CONCAT(\'%\', book, \'%\')) ORDER BY created_at DESC LIMIT 1');
+        $recentSess->execute([$teacherId, $studentId, $title, $title]);
+        $foundSessionId = $recentSess->fetchColumn();
+        if ($foundSessionId) {
+            $sessionId = (int) $foundSessionId;
+        }
+    }
+    $pdo->prepare('INSERT INTO quiz_attempts (teacher_id, student_id, session_id, title, score, total_questions) VALUES (?, ?, ?, ?, ?, ?)')
+        ->execute([$teacherId, $studentId, $sessionId, $title !== '' ? $title : 'Quiz', $score, $total]);
+    $quizAttemptId = (int) $pdo->lastInsertId();
+    student_portal_response(['ok' => true, 'quiz_report_id' => $quizAttemptId]);
 }
 
 $resourceId = filter_var($_POST['resource_id'] ?? null, FILTER_VALIDATE_INT);
