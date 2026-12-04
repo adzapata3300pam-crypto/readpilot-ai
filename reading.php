@@ -1212,6 +1212,8 @@ $studentMode = current_student() !== null;
     const SPEECH_LANGUAGE_KEY = 'readpilot-speech-language';
     const speechLanguages = Array.from(speechLanguageEl.options, option => option.value);
     let recognitionRestartTimer = null;
+    let interimSettleTimer = null;
+    let listeningSilentFallback = false;
 
     let savedSpeechLanguage = '';
     try { savedSpeechLanguage = localStorage.getItem(SPEECH_LANGUAGE_KEY) || ''; } catch (e) {}
@@ -1328,18 +1330,25 @@ $studentMode = current_student() !== null;
       if (btn) setMode(btn.dataset.mode);
     });
 
-    /* ---------- Automatic follow-along ---------- */
+    /* ---------- Automatic follow-along (with optional live voice detection) ---------- */
     function startAutoplay(){
       if (mode !== 'automatic') return;
       autoPlaying = true;
       scheduleAutoAdvance();
+      if (manualModeSupported && !listening){
+        startListening({ silentFallback: true });
+      }
     }
     function stopAutoplay(){
       autoPlaying = false;
       if (autoTimer){ clearTimeout(autoTimer); autoTimer = null; }
+      if (listening && mode === 'automatic'){
+        stopListening({ keepButtonUi: true });
+      }
     }
     function scheduleAutoAdvance(){
       if (!autoPlaying) return;
+      if (autoTimer){ clearTimeout(autoTimer); autoTimer = null; }
       const words = sentenceWrap.querySelectorAll('.word');
       const current = words[wordIndex];
       const wordLen = current ? current.textContent.length : 5;
@@ -1357,10 +1366,74 @@ $studentMode = current_student() !== null;
         scheduleAutoAdvance();
       }, delay);
     }
-    /* ---------- Manual mode: listen for pronunciation ---------- */
+    /* ---------- Pronunciation matching & live speech recognition ---------- */
     function normalizeWord(w){
-      return (w || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z']/g, '');
+      return (w || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9']/g, '');
     }
+    const HOMOPHONE_GROUPS = [
+      ['to', 'too', 'two', '2'],
+      ['for', 'four', '4', 'fore'],
+      ['one', 'won', '1'],
+      ['ate', 'eight', '8'],
+      ['three', '3'],
+      ['five', '5'],
+      ['six', '6'],
+      ['seven', '7'],
+      ['nine', '9'],
+      ['ten', '10'],
+      ['be', 'bee', 'b'],
+      ['see', 'sea', 'c'],
+      ['are', 'r', 'our', 'hour'],
+      ['you', 'u', 'ewe'],
+      ['eye', 'i'],
+      ['oh', 'o'],
+      ['why', 'y'],
+      ['a', 'uh', 'eh'],
+      ['the', 'thee', 'da', 'de'],
+      ['in', 'inn', 'n'],
+      ['on', 'awn'],
+      ['no', 'know'],
+      ['so', 'sew', 'sow'],
+      ['by', 'buy', 'bye'],
+      ['hi', 'high'],
+      ['here', 'hear'],
+      ['there', 'their', 'theyre'],
+      ['where', 'wear'],
+      ['red', 'read'],
+      ['blue', 'blew'],
+      ['new', 'knew'],
+      ['sun', 'son'],
+      ['way', 'weigh'],
+      ['wait', 'weight'],
+      ['right', 'write'],
+      ['night', 'knight'],
+      ['wood', 'would'],
+      ['made', 'maid'],
+      ['tail', 'tale'],
+      ['sail', 'sale'],
+      ['pair', 'pear', 'pare'],
+      ['hair', 'hare'],
+      ['bear', 'bare'],
+      ['dear', 'deer'],
+      ['peace', 'piece'],
+      ['weak', 'week'],
+      ['meat', 'meet'],
+      ['flower', 'flour'],
+      ['hole', 'whole'],
+      ['cent', 'sent', 'scent'],
+      ['road', 'rode'],
+      ['brake', 'break'],
+      ['plain', 'plane'],
+      ['rain', 'reign'],
+      ['ant', 'aunt'],
+      ['toe', 'tow'],
+      ['row', 'roe'],
+      ['threw', 'through']
+    ];
+    const HOMOPHONE_MAP = new Map();
+    HOMOPHONE_GROUPS.forEach((group, idx) => {
+      group.forEach(w => HOMOPHONE_MAP.set(w, idx));
+    });
     function editDistance(a, b){
       const previous = Array.from({length: b.length + 1}, (_, i) => i);
       for (let i = 1; i <= a.length; i++){
@@ -1388,24 +1461,29 @@ $studentMode = current_student() !== null;
     function soundsLikeMatch(spoken, target){
       if (!spoken || !target) return false;
       if (spoken === target) return true;
+      const h1 = HOMOPHONE_MAP.get(spoken);
+      if (h1 !== undefined && h1 === HOMOPHONE_MAP.get(target)) return true;
       if (accentKey(spoken) === accentKey(target)) return true;
       const shorter = Math.min(spoken.length, target.length);
       const longer = Math.max(spoken.length, target.length);
+      if (shorter >= 3 && shorter / longer >= 0.75 && editDistance(spoken, target) <= 1) return true;
       if (shorter >= 4 && shorter / longer >= 0.8 && editDistance(spoken, target) <= 1) return true;
       if (target.length >= 8 && spoken.length >= 8 && editDistance(spoken, target) <= 2) return true;
       return shorter >= 3 && longer >= 4 && longer - shorter <= 1 && consonantSignature(spoken) === consonantSignature(target);
     }
 
-    async function startListening(){
+    async function startListening(opts = {}){
+      const silentFallback = Boolean(opts && opts.silentFallback);
+      listeningSilentFallback = silentFallback;
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec){
-        showToast("This browser can't listen for pronunciation — try Chrome or Edge, or switch to Automatic mode.");
+        if (!silentFallback) showToast("This browser can't listen for pronunciation — try Chrome or Edge, or switch to Automatic mode.");
         return;
       }
       try {
         recognition = new SpeechRec();
       } catch (err) {
-        showToast("This browser can't listen for pronunciation here.");
+        if (!silentFallback) showToast("This browser can't listen for pronunciation here.");
         return;
       }
       recognition.lang = speechLanguageEl.value;
@@ -1433,20 +1511,26 @@ $studentMode = current_student() !== null;
         }
         if (e.error === 'aborted') return;
         if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture'){
-          showToast(e.error === 'audio-capture'
-            ? 'No microphone input was detected. Check that the microphone is connected and working.'
-            : 'Microphone access was blocked. Please allow it to listen.');
-          stopListening();
+          if (!listeningSilentFallback){
+            showToast(e.error === 'audio-capture'
+              ? 'No microphone input was detected. Check that the microphone is connected and working.'
+              : 'Microphone access was blocked. Please allow it to listen.');
+          }
+          stopListening({ keepButtonUi: listeningSilentFallback });
           return;
         }
         if (e.error === 'network' || e.error === 'language-not-supported'){
-          showToast('Speech recognition is unavailable for this voice option. Choose another option or try again.');
-          stopListening();
+          if (!listeningSilentFallback){
+            showToast('Speech recognition is unavailable for this voice option. Choose another option or try again.');
+          }
+          stopListening({ keepButtonUi: listeningSilentFallback });
         }
       };
       activeRecognition.onend = () => {
         // Some browsers stop recognition periodically on their own; restart
         // seamlessly as long as the student is still in listening mode.
+        clearTimeout(interimSettleTimer);
+        interimSettleTimer = null;
         interimMatchedPerResult.clear();
         if (listening && recognition === activeRecognition){
           clearTimeout(recognitionRestartTimer);
@@ -1455,10 +1539,12 @@ $studentMode = current_student() !== null;
             try {
               activeRecognition.start();
             } catch (e) {
-              showToast("Couldn't restart listening. Tap the microphone to try again.");
-              stopListening();
+              if (!listeningSilentFallback){
+                showToast("Couldn't restart listening. Tap the microphone to try again.");
+              }
+              stopListening({ keepButtonUi: listeningSilentFallback });
             }
-          }, 250);
+          }, 50);
         }
       };
 
@@ -1468,23 +1554,29 @@ $studentMode = current_student() !== null;
       } catch (err) {
         listening = false;
         recognition = null;
-        showToast("Couldn't start listening. Please try again.");
+        if (!silentFallback) showToast("Couldn't start listening. Please try again.");
         return;
       }
 
-      micBtn.classList.add('recording');
-      micIcon.className = 'bx bx-stop';
-      micLabel.textContent = 'Listening\u2026';
-      micSub.textContent = 'Tap to stop';
-      micBtn.setAttribute('aria-label', 'Stop listening');
+      if (!silentFallback){
+        micBtn.classList.add('recording');
+        micIcon.className = 'bx bx-stop';
+        micLabel.textContent = 'Listening\u2026';
+        micSub.textContent = 'Tap to stop';
+        micBtn.setAttribute('aria-label', 'Stop listening');
+      }
       resetStuckTimer();
     }
 
-    function stopListening(){
+    function stopListening(opts = {}){
+      const keepButtonUi = Boolean(opts && opts.keepButtonUi);
       listening = false;
+      listeningSilentFallback = false;
       clearStuckTimer();
       clearTimeout(recognitionRestartTimer);
       recognitionRestartTimer = null;
+      clearTimeout(interimSettleTimer);
+      interimSettleTimer = null;
       acceptWordBtn.classList.remove('show');
       markTrickyBtn.classList.remove('show');
       if (recognition){
@@ -1492,15 +1584,48 @@ $studentMode = current_student() !== null;
         try { recognition.stop(); } catch (e) { /* already stopped */ }
         recognition = null;
       }
-      micBtn.classList.remove('recording');
-      micIcon.className = 'bx bx-microphone';
-      micLabel.textContent = IS_STUDENT_READER ? 'Start reading' : 'Start listening';
-      micSub.textContent = 'Tap to start listening';
-      micBtn.setAttribute('aria-label', IS_STUDENT_READER ? 'Start reading' : 'Start listening');
+      if (!keepButtonUi){
+        micBtn.classList.remove('recording');
+        micIcon.className = 'bx bx-microphone';
+        micLabel.textContent = IS_STUDENT_READER ? 'Start reading' : 'Start listening';
+        micSub.textContent = 'Tap to start listening';
+        micBtn.setAttribute('aria-label', IS_STUDENT_READER ? 'Start reading' : 'Start listening');
+      }
       listenStatusEl.textContent = '';
     }
 
+    function recordWordMistake(spokenWord, targetEl){
+      const targetRaw = targetEl.textContent;
+      const entry = getWordTelemetryEntry(lineIndex, wordIndex, targetRaw);
+      entry.attempts += 1;
+      if (spokenWord && entry.mistakes[entry.mistakes.length - 1] !== spokenWord){
+        entry.mistakes.push(spokenWord);
+      }
+      listenStatusEl.textContent = 'Heard "' + spokenWord + '" — try "' + targetRaw + '" again (Attempt ' + entry.attempts + ')';
+      acceptWordBtn.classList.add('show');
+      markTrickyBtn.classList.add('show');
+      resetStuckTimer();
+    }
+
+    function advanceMatchedWord(targetEl){
+      const entry = getWordTelemetryEntry(lineIndex, wordIndex, targetEl.textContent);
+      if (!entry.solved){
+        entry.attempts += 1;
+        entry.solved = true;
+      }
+      acceptWordBtn.classList.remove('show');
+      markTrickyBtn.classList.remove('show');
+      targetEl.classList.add('correct-flash');
+      setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
+      resetStuckTimer();
+      setWord(wordIndex + 1);
+      if (autoPlaying) scheduleAutoAdvance();
+    }
+
     function handleRecognitionResult(event){
+      clearTimeout(interimSettleTimer);
+      interimSettleTimer = null;
+
       for (let i = event.resultIndex; i < event.results.length; i++){
         const result = event.results[i];
         const altWordsList = [];
@@ -1517,30 +1642,41 @@ $studentMode = current_student() !== null;
         if (!result.isFinal){
           listenStatusEl.textContent = 'Hearing: "' + primaryWords.join(' ') + '"';
           let matchedCount = alreadyMatched;
+          let unmatchedWord = '';
           for (let idx = alreadyMatched; idx < primaryWords.length; idx++){
             const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
             if (!targetEl) break;
             const targetNorm = normalizeWord(targetEl.textContent);
             const matched = altWordsList.some(words => words[idx] && soundsLikeMatch(words[idx], targetNorm));
-            if (!matched) break;
-            const entry = getWordTelemetryEntry(lineIndex, wordIndex, targetEl.textContent);
-            if (!entry.solved){
-              entry.attempts += 1;
-              entry.solved = true;
+            if (!matched){
+              unmatchedWord = primaryWords[idx];
+              break;
             }
+            advanceMatchedWord(targetEl);
             matchedCount = idx + 1;
-            acceptWordBtn.classList.remove('show');
-            markTrickyBtn.classList.remove('show');
-            targetEl.classList.add('correct-flash');
-            setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
-            resetStuckTimer();
-            setWord(wordIndex + 1);
           }
           interimMatchedPerResult.set(i, matchedCount);
+
+          // If a beginner reads one word slowly and pauses, settle the unmatched
+          // interim word after 900ms instead of waiting indefinitely for isFinal.
+          if (unmatchedWord){
+            const settleResultIdx = i;
+            const settleWordIdx = matchedCount;
+            const settleSpoken = unmatchedWord;
+            interimSettleTimer = setTimeout(() => {
+              if (!listening) return;
+              const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
+              if (!targetEl) return;
+              if ((interimMatchedPerResult.get(settleResultIdx) || 0) <= settleWordIdx){
+                interimMatchedPerResult.set(settleResultIdx, settleWordIdx + 1);
+                recordWordMistake(settleSpoken, targetEl);
+              }
+            }, 900);
+          }
           continue;
         }
 
-        // Final result: process any words not yet matched during interim
+        // Final result: process any words not yet matched or settled during interim
         interimMatchedPerResult.delete(i);
         const remaining = primaryWords.slice(alreadyMatched);
         if (!remaining.length) continue;
@@ -1551,33 +1687,14 @@ $studentMode = current_student() !== null;
           const spokenWord = remaining[offset];
           const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
           if (!targetEl) break;
-          const targetRaw = targetEl.textContent;
-          const targetNorm = normalizeWord(targetRaw);
-          const entry = getWordTelemetryEntry(lineIndex, wordIndex, targetRaw);
+          const targetNorm = normalizeWord(targetEl.textContent);
           const matched = altWordsList.some(words => words[idx] && soundsLikeMatch(words[idx], targetNorm));
 
           if (!matched){
-            entry.attempts += 1;
-            if (spokenWord && entry.mistakes[entry.mistakes.length - 1] !== spokenWord){
-              entry.mistakes.push(spokenWord);
-            }
-            listenStatusEl.textContent = 'Heard "' + spokenWord + '" — try "' + targetRaw + '" again (Attempt ' + entry.attempts + ')';
-            acceptWordBtn.classList.add('show');
-            markTrickyBtn.classList.add('show');
-            resetStuckTimer();
+            recordWordMistake(spokenWord, targetEl);
             break;
           }
-
-          if (!entry.solved){
-            entry.attempts += 1;
-            entry.solved = true;
-          }
-          acceptWordBtn.classList.remove('show');
-          markTrickyBtn.classList.remove('show');
-          targetEl.classList.add('correct-flash');
-          setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
-          resetStuckTimer();
-          setWord(wordIndex + 1);
+          advanceMatchedWord(targetEl);
         }
       }
     }
