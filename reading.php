@@ -1384,15 +1384,25 @@ $studentMode = current_student() !== null;
       ['ten', '10'],
       ['be', 'bee', 'b'],
       ['see', 'sea', 'c'],
-      ['are', 'r', 'our', 'hour'],
+      ['or', 'ore', 'oar', 'are', 'r', 'our', 'hour', 'er', 'aw'],
       ['you', 'u', 'ewe'],
       ['eye', 'i'],
       ['oh', 'o'],
       ['why', 'y'],
       ['a', 'uh', 'eh'],
-      ['the', 'thee', 'da', 'de'],
-      ['in', 'inn', 'n'],
-      ['on', 'awn'],
+      ['the', 'thee', 'da', 'de', 'duh'],
+      ['in', 'inn', 'en', 'n', 'an'],
+      ['on', 'awn', 'own'],
+      ['of', 'off', 'ov', 'uh'],
+      ['is', 'iz', 'his'],
+      ['it', 'eat', 'et'],
+      ['at', 'add', 'et', 'hat'],
+      ['up', 'app', 'op'],
+      ['us', 'as'],
+      ['if', 'ef'],
+      ['and', 'end', 'an', 'n'],
+      ['just', 'jest', 'jess', 'jus'],
+      ['do', 'due', 'dew'],
       ['no', 'know'],
       ['so', 'sew', 'sow'],
       ['by', 'buy', 'bye'],
@@ -1531,6 +1541,7 @@ $studentMode = current_student() !== null;
       if (tStem && tStem.length >= 3 && phoneticKey(s) === phoneticKey(tStem)) return true;
       const shorter = Math.min(s.length, t.length);
       const longer = Math.max(s.length, t.length);
+      if (shorter === 2 && longer <= 3 && editDistance(s, t) <= 1 && (s[0] === t[0] || s[s.length - 1] === t[t.length - 1])) return true;
       if (shorter >= 3 && shorter / longer >= 0.75 && editDistance(s, t) <= 1) return true;
       if (shorter >= 4 && shorter / longer >= 0.8 && editDistance(s, t) <= 1) return true;
       if (s.length >= 6 && t.length >= 6 && editDistance(s, t) <= 2 && shorter / longer >= 0.75) return true;
@@ -1584,13 +1595,13 @@ $studentMode = current_student() !== null;
       // immediately instead of buffering and waiting for continuous multi-word phrases.
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 3;
+      recognition.maxAlternatives = 5;
       interimMatchedPerResult.clear();
       settledInterimMistake.clear();
 
       const activeRecognition = recognition;
       activeRecognition.onstart = () => {
-        if (listening && recognition === activeRecognition){
+        if (listening && recognition === activeRecognition && !listenStatusEl.textContent){
           listenStatusEl.textContent = 'Microphone active — read the highlighted word aloud…';
         }
       };
@@ -1633,14 +1644,7 @@ $studentMode = current_student() !== null;
           clearTimeout(recognitionRestartTimer);
           recognitionRestartTimer = setTimeout(() => {
             if (!listening || recognition !== activeRecognition) return;
-            try {
-              activeRecognition.start();
-            } catch (e) {
-              if (!listeningSilentFallback){
-                showToast("Couldn't restart listening. Tap the microphone to try again.");
-              }
-              stopListening({ keepButtonUi: listeningSilentFallback });
-            }
+            startListening({ silentFallback: listeningSilentFallback });
           }, 20);
         }
       };
