@@ -891,6 +891,7 @@
     <span id="toastMsg">Done</span>
   </div>
 
+  <script src="default-quizzes.js"></script>
   <script>
     // ---- Hamburger: collapse sidebar ----
     // Toggles the same data-sidebar="collapsed" attribute on <html> that the
@@ -979,8 +980,10 @@
     })).then(result => {
       if (Array.isArray(result.resources)) {
         LIBRARY = result.resources;
+        if (typeof applyDefaultQuizzes === 'function') applyDefaultQuizzes();
         buildGenreFilter();
         renderLibrary();
+        if (typeof renderAllQuizzes === 'function') renderAllQuizzes();
         openRequestedResource();
         openRequestedSectionAssignment();
       } else if (startSectionAssignment) {
@@ -1306,7 +1309,18 @@
       fetch('student-api.php', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({action:'save_quiz', title:quiz.title, questions:JSON.stringify(quiz.questions), resource_id:resourceId || ''})}).catch(()=>{});
     }
 
+    function applyDefaultQuizzes(){
+      if (typeof window.getDefaultQuizForStory !== 'function') return;
+      LIBRARY.forEach(book => {
+        if (!CUSTOM_QUIZZES[book.id]) {
+          const def = window.getDefaultQuizForStory(book.title);
+          if (def) CUSTOM_QUIZZES[book.id] = def;
+        }
+      });
+    }
+
     loadSavedQuizzes();
+    applyDefaultQuizzes();
     fetch('student-api.php?view=quizzes').then(response=>response.json()).then(result => {
       if (!Array.isArray(result.quizzes)) return;
       CUSTOM_QUIZZES = {};
@@ -1315,6 +1329,7 @@
         if (quiz.resource_id) CUSTOM_QUIZZES[quiz.resource_id] = {title:quiz.title, questions:quiz.questions};
         else STANDALONE_QUIZZES.push({title:quiz.title, questions:quiz.questions});
       });
+      applyDefaultQuizzes();
       renderLibrary();
       renderAllQuizzes();
     }).catch(()=>{});

@@ -261,9 +261,9 @@
   .ai-status-pill.steady{background:var(--teal-light);color:var(--teal);}
   .ai-status-pill.needs_intervention{background:var(--red-light);color:var(--red);}
   .reading-recommendations{min-width:190px;max-width:260px;}
-  /* Recommended Reading column (8th) stays left-aligned */
-  .report-table thead th:nth-child(8),
-  .report-table tbody td:nth-child(8){text-align:left;}
+  /* Recommended Reading column (10th) stays left-aligned */
+  .report-table thead th:nth-child(10),
+  .report-table tbody td:nth-child(10){text-align:left;}
   .reading-recommendations-title{font-size:10px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.35px;margin-bottom:4px;}
   .reading-recommendation{display:block;margin-top:5px;color:var(--green-dark);font-size:12px;font-weight:800;text-decoration:none;}
   .reading-recommendation:hover{text-decoration:underline;}
@@ -550,6 +550,8 @@
               <th class="num">Sessions</th>
               <th class="num">Avg WPM</th>
               <th class="num hide-sm">Avg Accuracy</th>
+              <th class="num">Comprehension</th>
+              <th>Phil-IRI Profile</th>
               <th class="num">Trend</th>
               <th>AI Diagnostic</th>
               <th>Status</th>
@@ -593,6 +595,7 @@
     // ============================================================
     const DAY = 24*60*60*1000;
     let sessions = [];
+    let quizReports = [];
     let recommendationResources = [];
     let recommendationLoadError = false;
 
@@ -632,6 +635,22 @@
       if (acc >= 97) return { key: 'independent', label: 'Independent', range: '97–100%', color: 'var(--green-dark)' };
       if (acc >= 90) return { key: 'instructional', label: 'Instructional', range: '90–96%', color: 'var(--orange)' };
       return { key: 'frustration', label: 'Frustration', range: '≤ 89%', color: 'var(--red)' };
+    }
+    function philIriCompLevel(pct){
+      const p = Number(pct || 0);
+      if (p >= 80) return { key: 'independent', label: 'Independent', range: '80–100%', color: 'var(--green-dark)' };
+      if (p >= 59) return { key: 'instructional', label: 'Instructional', range: '59–79%', color: 'var(--orange)' };
+      return { key: 'frustration', label: 'Frustration', range: '≤ 58%', color: 'var(--red)' };
+    }
+    function philIriProfile(wordLevel, compLevel){
+      if (!wordLevel || !compLevel) return null;
+      if (wordLevel.key === 'frustration' || compLevel.key === 'frustration') {
+        return { key: 'frustration', label: 'Frustration', basis: `${wordLevel.label} + ${compLevel.label}` };
+      }
+      if (wordLevel.key === 'independent' && compLevel.key === 'independent') {
+        return { key: 'independent', label: 'Independent', basis: `${wordLevel.label} + ${compLevel.label}` };
+      }
+      return { key: 'instructional', label: 'Instructional', basis: `${wordLevel.label} + ${compLevel.label}` };
     }
     function accClass(a){ return philIriLevel(a).key; }
     const classColor = {independent:'var(--green-dark)', instructional:'var(--orange)', frustration:'var(--red)'};
@@ -692,9 +711,16 @@
         const timedSessions = current.filter(s => s.words_read > 0 && s.duration_seconds > 0);
         const totalWordsRead = timedSessions.reduce((sum, s) => sum + s.words_read, 0);
         const totalDurationSec = timedSessions.reduce((sum, s) => sum + s.duration_seconds, 0);
+        const studentQuizzes = quizReports.filter(q => q.studentId === student.id && inCurrentPeriod(q.ts) && q.total_questions > 0);
+        const compScoreSum = studentQuizzes.reduce((sum, q) => sum + q.score, 0);
+        const compTotalSum = studentQuizzes.reduce((sum, q) => sum + q.total_questions, 0);
+        const compPct = compTotalSum > 0 ? Math.round((compScoreSum / compTotalSum) * 100) : null;
+        const compLevel = compPct !== null ? philIriCompLevel(compPct) : null;
+        const readingProfile = philIriProfile(philIri, compLevel);
         return {
           student, sessionsCount: current.length, wpm, accuracy, trendPct, status, philIri,
           totalWordsRead, totalDurationSec,
+          quizCount: studentQuizzes.length, compScoreSum, compTotalSum, compPct, compLevel, readingProfile,
           recommendations: recommendReading(student, current.length ? current : studentSessions)
         };
       });
@@ -989,7 +1015,7 @@
 
       if(list.length===0){
         document.getElementById('reportTableBody').innerHTML =
-          `<tr><td class="table-empty" colspan="9">No students in ${sectionFilter==='all' ? 'this view' : escapeHtml(sectionFilter)} yet.</td></tr>`;
+          `<tr><td class="table-empty" colspan="11">No students in ${sectionFilter==='all' ? 'this view' : escapeHtml(sectionFilter)} yet.</td></tr>`;
         return;
       }
 
@@ -1011,6 +1037,14 @@
           </td>
           <td class="num hide-sm">
             ${s.sessionsCount ? `<div>${s.accuracy}%</div><span class="phil-iri-badge ${(s.philIri || philIriLevel(s.accuracy)).key}" style="margin-top:3px;">${(s.philIri || philIriLevel(s.accuracy)).label}</span>` : '—'}
+          </td>
+          <td class="num" title="${s.compPct !== null ? `${s.compScoreSum} / ${s.compTotalSum} questions across ${s.quizCount} quiz${s.quizCount===1?'':'zes'}` : 'No quiz attempts in this period'}">
+            ${s.compPct !== null ? `<div>${s.compPct}% <span style="font-size:11px;color:var(--muted);">(${s.compScoreSum}/${s.compTotalSum})</span></div><span class="phil-iri-badge ${s.compLevel.key}" style="margin-top:3px;">${s.compLevel.label}</span>` : '—'}
+          </td>
+          <td>
+            ${s.readingProfile
+              ? `<span class="phil-iri-badge ${s.readingProfile.key}">${s.readingProfile.label}</span><span class="wpm-calc-sub">${escapeHtml(s.readingProfile.basis)}</span>`
+              : `<span style="color:var(--muted);font-size:11px;">${s.sessionsCount ? 'Needs Quiz' : 'No Data'}</span>`}
           </td>
           <td class="num">
             ${s.sessionsCount ? (s.trendPct===null?'—':`<span class="trend-pill ${s.trendPct>0?'up':(s.trendPct<0?'down':'flat')}">${s.trendPct>0?'▲':(s.trendPct<0?'▼':'—')} ${Math.abs(s.trendPct)}%</span>`) : '—'}
@@ -1095,7 +1129,7 @@
     // ============================================================
     document.getElementById('exportBtn').addEventListener('click', ()=>{
       const stats = sortedStats(computeStudentStats());
-      const rows = [['Student','Section','Sessions','Avg WPM','WPM Formula (Words / Sec * 60)','Avg Accuracy (%)','Phil-IRI Reading Level','Trend (%)','Status','AI Progress Status','AI Narrative','AI Recommended Action','AI Recommended Reading']];
+      const rows = [['Student','Section','Sessions','Avg WPM','WPM Formula (Words / Sec * 60)','Avg Accuracy (%)','Word Reading Level (Phil-IRI)','Comprehension (%)','Comprehension Level (Phil-IRI)','Final Phil-IRI Reading Profile','Trend (%)','Status','AI Progress Status','AI Narrative','AI Recommended Action','AI Recommended Reading']];
       stats.forEach(s=>{
         const level = s.sessionsCount ? (s.philIri || philIriLevel(s.accuracy)) : null;
         const wpmFormula = (s.sessionsCount && s.totalWordsRead > 0 && s.totalDurationSec > 0)
@@ -1109,6 +1143,9 @@
           wpmFormula,
           s.sessionsCount ? s.accuracy : '',
           level ? `${level.label} (${level.range})` : '',
+          s.compPct !== null ? `${s.compPct}% (${s.compScoreSum}/${s.compTotalSum})` : '',
+          s.compLevel ? `${s.compLevel.label} (${s.compLevel.range})` : '',
+          s.readingProfile ? `${s.readingProfile.label} (${s.readingProfile.basis})` : '',
           s.sessionsCount && s.trendPct!==null ? s.trendPct : '',
           s.sessionsCount ? (s.status==='support'?'Needs Support':'On Track') : 'No Sessions',
           s.student.ai_progress_status ? s.student.ai_progress_status.replace(/_/g, ' ') : (s.sessionsCount ? 'Evaluating' : 'No Data'),
@@ -1186,6 +1223,9 @@
       }));
 
       sessions = result.sessions.map(session=>({...session, id:Number(session.id), studentId:Number(session.studentId), ts:Number(session.ts), wpm:Number(session.wpm), accuracy:Number(session.accuracy), duration_seconds:Number(session.duration_seconds || 0), words_read:Number(session.words_read || 0)}));
+      quizReports = Array.isArray(result.quiz_reports)
+        ? result.quiz_reports.map(q=>({...q, attempt_id:Number(q.attempt_id), studentId:Number(q.studentId), score:Number(q.score), total_questions:Number(q.total_questions), ts:Number(q.ts)}))
+        : [];
       recommendationResources = result.recommendation_resources;
       // Include empty sections, matching the Sections page.
       extraSectionNames = Array.isArray(result.sections)

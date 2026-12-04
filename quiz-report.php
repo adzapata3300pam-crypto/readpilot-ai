@@ -389,13 +389,13 @@ $avatarColor = $student['color'] ?: '#6fbf5a';
           $scorePercent = $totalQuestions > 0 ? (int) round(($score / $totalQuestions) * 100) : 0;
           if ($scorePercent >= 80) {
               $resultClass = 'good';
-              $resultLabel = 'Strong result';
-          } elseif ($scorePercent >= 60) {
+              $resultLabel = 'Independent (80–100%)';
+          } elseif ($scorePercent >= 59) {
               $resultClass = 'mid';
-              $resultLabel = 'Getting there';
+              $resultLabel = 'Instructional (59–79%)';
           } else {
               $resultClass = 'low';
-              $resultLabel = 'Needs support';
+              $resultLabel = 'Frustration (≤ 58%)';
           }
           $readingCount = (int) $report['reading_session_count'];
         ?>

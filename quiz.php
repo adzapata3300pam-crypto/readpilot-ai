@@ -452,6 +452,7 @@
     </div>
   </div>
 
+<script src="default-quizzes.js"></script>
 <script>
   /* =====================================================================
      Theme — shared with reading.php / results.php
@@ -615,6 +616,11 @@
     let qs = normalizeQuestions(story.customQuestions);
     // 2. A quiz saved from this page's own builder
     if (!qs.length) qs = loadCustomQuiz() || [];
+    // 3. Built-in 10-question Phil-IRI comprehension quiz for this reading material
+    if (!qs.length && typeof window.getDefaultQuizForStory === 'function') {
+      const def = window.getDefaultQuizForStory(story.title);
+      if (def && Array.isArray(def.questions)) qs = normalizeQuestions(def.questions);
+    }
     activeQuestions = qs;
     updateSourceChip();
   }
@@ -722,11 +728,10 @@
     scoreChipEl.textContent = `Score: ${score} / ${total}`;
 
     const pct = total > 0 ? Math.round((score / total) * 100) : 0;
-    let gradeText, gradeClass;
-    if (pct >= 90)      { gradeText = '\u2B50 Excellent!';       gradeClass = 'excellent'; }
-    else if (pct >= 70)  { gradeText = '\uD83D\uDC4D Good Job';    gradeClass = 'good'; }
-    else if (pct >= 50)  { gradeText = '\uD83D\uDCD8 Fair Effort'; gradeClass = 'fair'; }
-    else                 { gradeText = '\uD83D\uDCAA Keep Practicing'; gradeClass = 'needs-work'; }
+    let gradeText, gradeClass, philCompLabel;
+    if (pct >= 80)       { gradeText = `Phil-IRI Comprehension: Independent (${pct}%)`;   gradeClass = 'excellent'; philCompLabel = 'Independent (80–100%)'; }
+    else if (pct >= 59)  { gradeText = `Phil-IRI Comprehension: Instructional (${pct}%)`; gradeClass = 'good';      philCompLabel = 'Instructional (59–79%)'; }
+    else                 { gradeText = `Phil-IRI Comprehension: Frustration (${pct}%)`;   gradeClass = 'needs-work'; philCompLabel = 'Frustration (≤ 58%)'; }
 
     quizArea.innerHTML = `
       <div class="quiz-results-card">
