@@ -571,9 +571,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $logStatement->execute([$teacherId, $row['id']]);
         $row['log'] = $logStatement->fetchAll();
     }
+    $resStatement = $pdo->prepare(
+        'SELECT id, title, level, lexile FROM resources WHERE created_by IS NULL OR created_by = ? ORDER BY title'
+    );
+    $resStatement->execute([$teacherId]);
     json_response([
         'sections' => $sections->fetchAll(),
         'students' => $rows,
+        'resources' => $resStatement->fetchAll(),
     ]);
 }
 
@@ -819,11 +824,52 @@ try {
             $statement = $pdo->prepare('UPDATE students SET name = ?, section_id = ?, color = ?, book = ? WHERE id = ? AND teacher_id = ?');
             $statement->execute([$name, $sectionId, $color, $book, $id, $teacherId]);
         } else {
+            if ($book === '') {
+                $starterStmt = $pdo->prepare(
+                    "SELECT title FROM resources
+                     WHERE (created_by IS NULL OR created_by = ?)
+                       AND lexile REGEXP '^[0-9]+L?$'
+                       AND CAST(REGEXP_SUBSTR(lexile, '[0-9]+') AS UNSIGNED) BETWEEN 350 AND 475
+                     ORDER BY CAST(REGEXP_SUBSTR(lexile, '[0-9]+') AS UNSIGNED) ASC, id ASC
+                     LIMIT 1"
+                );
+                $starterStmt->execute([$teacherId]);
+                $starterTitle = $starterStmt->fetchColumn();
+                if ($starterTitle) {
+                    $book = (string) $starterTitle;
+                }
+            }
             $statement = $pdo->prepare('INSERT INTO students (teacher_id, section_id, name, color, book, notes) VALUES (?, ?, ?, ?, ?, ?)');
             $statement->execute([$teacherId, $sectionId, $name, $color, $book, '']);
             $id = (int) $pdo->lastInsertId();
         }
-        json_response(['ok' => true, 'id' => $id]);
+        if ($book !== '') {
+            $resIdStmt = $pdo->prepare('SELECT id FROM resources WHERE title = ? AND (created_by IS NULL OR created_by = ?) LIMIT 1');
+            $resIdStmt->execute([$book, $teacherId]);
+            $resId = $resIdStmt->fetchColumn();
+            if ($resId) {
+                $pdo->prepare('INSERT IGNORE INTO resource_assignments (teacher_id, resource_id, student_id) VALUES (?, ?, ?)')
+                    ->execute([$teacherId, (int) $resId, $id]);
+            }
+        }
+        json_response(['ok' => true, 'id' => $id, 'book' => $book]);
+    }
+    if ($action === 'update_student_book') {
+        $id = (int) ($_POST['id'] ?? 0);
+        $book = trim((string) ($_POST['book'] ?? ''));
+        if ($id < 1) json_response(['error' => 'Student not found'], 422);
+        owned_student($pdo, $teacherId, $id);
+        $pdo->prepare('UPDATE students SET book = ? WHERE id = ? AND teacher_id = ?')->execute([$book, $id, $teacherId]);
+        if ($book !== '') {
+            $resIdStmt = $pdo->prepare('SELECT id FROM resources WHERE title = ? AND (created_by IS NULL OR created_by = ?) LIMIT 1');
+            $resIdStmt->execute([$book, $teacherId]);
+            $resId = $resIdStmt->fetchColumn();
+            if ($resId) {
+                $pdo->prepare('INSERT IGNORE INTO resource_assignments (teacher_id, resource_id, student_id) VALUES (?, ?, ?)')
+                    ->execute([$teacherId, (int) $resId, $id]);
+            }
+        }
+        json_response(['ok' => true, 'id' => $id, 'book' => $book]);
     }
     // NEW: rename a student (name only). Used by the "Edit name" button in the student profile pop-up.
     if ($action === 'update_student') {
@@ -839,82 +885,10 @@ try {
         $pdo->prepare('UPDATE students SET name = ? WHERE id = ? AND teacher_id = ?')->execute([$name, $id, $teacherId]);
         json_response(['ok' => true, 'id' => $id, 'name' => $name]);
     }
-    if ($action === 'delete_students') {
-        $requestedIds = json_decode((string) ($_POST['student_ids'] ?? '[]'), true);
-        if (!is_array($requestedIds) || !$requestedIds) {
-            json_response(['error' => 'Select at least one student to delete.'], 422);
-        }
-        $uniqueIds = [];
-        foreach ($requestedIds as $requestedId) {
-            $studentId = filter_var($requestedId, FILTER_VALIDATE_INT);
-            if ($studentId === false || $studentId < 1) {
-                json_response(['error' => 'The selected student list is invalid. Refresh and try again.'], 422);
-            }
-            $uniqueIds[(int) $studentId] = (int) $studentId;
-        }
-        $studentIds = array_values($uniqueIds);
-        if (count($studentIds) > 500) {
-            json_response(['error' => 'Select no more than 500 students at a time.'], 422);
-        }
-
-        $placeholders = implode(',', array_fill(0, count($studentIds), '?'));
-        $pdo->beginTransaction();
-        $lockStudents = $pdo->prepare(
-            'SELECT id FROM students WHERE teacher_id = ? AND id IN (' . $placeholders . ') FOR UPDATE'
-        );
-        $lockStudents->execute(array_merge([$teacherId], $studentIds));
-        $foundIds = array_map('intval', $lockStudents->fetchAll(PDO::FETCH_COLUMN));
-        if (count($foundIds) !== count($studentIds)) {
-            $pdo->rollBack();
-            json_response(['error' => 'One or more selected students are no longer available. No students were deleted.'], 404);
-        }
-
-        if (student_ids_with_protected_records($pdo, $teacherId, $studentIds)) {
-            $pdo->rollBack();
-            json_response([
-                'error' => 'Some selected students have reading, quiz, resource, activity, or access records. No students were deleted; unselect those students or deactivate them instead.',
-            ], 409);
-        }
-
-        $deleteStudents = $pdo->prepare(
-            'DELETE FROM students WHERE teacher_id = ? AND id IN (' . $placeholders . ')'
-        );
-        $deleteStudents->execute(array_merge([$teacherId], $studentIds));
-        if ($deleteStudents->rowCount() !== count($studentIds)) {
-            $pdo->rollBack();
-            json_response(['error' => 'Not all selected students could be deleted. No students were deleted.'], 409);
-        }
-        $pdo->commit();
-        json_response(['ok' => true, 'deleted' => count($studentIds)]);
-    }
-
-    if ($action === 'delete_student') {
-        $studentId = (int) ($_POST['id'] ?? 0);
-        if ($studentId < 1) json_response(['error' => 'Student not found'], 422);
-
-        $pdo->beginTransaction();
-        $studentLock = $pdo->prepare('SELECT id FROM students WHERE id = ? AND teacher_id = ? FOR UPDATE');
-        $studentLock->execute([$studentId, $teacherId]);
-        if (!$studentLock->fetchColumn()) {
-            $pdo->rollBack();
-            json_response(['error' => 'Student not found'], 404);
-        }
-
-        if (student_ids_with_protected_records($pdo, $teacherId, [$studentId])) {
-            $pdo->rollBack();
-            json_response([
-                'error' => 'This student has reading, quiz, resource, activity, or access records. Use Deactivate Student to preserve those records.',
-            ], 409);
-        }
-
-        $deleteStudent = $pdo->prepare('DELETE FROM students WHERE id = ? AND teacher_id = ?');
-        $deleteStudent->execute([$studentId, $teacherId]);
-        if ($deleteStudent->rowCount() !== 1) {
-            $pdo->rollBack();
-            json_response(['error' => 'Student could not be deleted. Please refresh and try again.'], 409);
-        }
-        $pdo->commit();
-        json_response(['ok' => true]);
+    if ($action === 'delete_students' || $action === 'delete_student') {
+        json_response([
+            'error' => 'Student records cannot be deleted to protect student data. Use Deactivate Student instead.',
+        ], 403);
     }
 
     if ($action === 'deactivate_student') {

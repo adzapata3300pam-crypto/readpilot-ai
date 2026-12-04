@@ -197,7 +197,6 @@
         <div class="tab" data-filter="new">New</div>
       </div>
       <div id="sectionToolbarActions" style="display:none;align-items:center;gap:14px;">
-        <button class="btn-secondary" id="selectStudentsToDeleteBtn" type="button" disabled><i class='bx bx-trash'></i>Select to delete</button>
         <span class="results-count" id="resultsCount"></span>
         <select class="sort-select" id="sectionSelect" aria-label="Filter by section"></select>
         <button class="btn-secondary section-edit-btn" id="editSectionsBtn" type="button" title="Edit section names" aria-label="Edit section names"><i class='bx bx-edit-alt'></i></button>
@@ -415,6 +414,7 @@
     let sectionNames = [];
     let sectionIds = {};
     let students = [];
+    let libraryResources = [];
     let activeFilter = 'all';
     let searchTerm = '';
     let sectionFilter = 'all';
@@ -553,10 +553,12 @@
       result.sections.forEach(section => { sectionIds[section.name] = section.id; });
       sectionNames = result.sections.map(section => section.name);
       students = result.students;
+      libraryResources = Array.isArray(result.resources) ? result.resources : [];
       const currentStudentIds = new Set(students.map(student=>Number(student.id)));
       bulkDeleteSelectedIds = new Set([...bulkDeleteSelectedIds].filter(id=>currentStudentIds.has(id)));
       document.getElementById('addStudentBtn').disabled = sectionNames.length === 0;
-      document.getElementById('selectStudentsToDeleteBtn').disabled = students.length === 0;
+      const bulkBtn = document.getElementById('selectStudentsToDeleteBtn');
+      if (bulkBtn) bulkBtn.disabled = students.length === 0;
       renderSectionOptions();
       renderAll();
     }
@@ -668,7 +670,8 @@
       const viewingAllSections = sectionFilter === 'all';
       document.getElementById('sectionControls').style.display = viewingSectionsOverview ? 'none' : 'flex';
       document.getElementById('sectionToolbarActions').style.display = viewingAllSections ? 'none' : 'flex';
-      document.getElementById('selectStudentsToDeleteBtn').style.display = viewingSection ? 'none' : '';
+      const bulkBtn = document.getElementById('selectStudentsToDeleteBtn');
+      if (bulkBtn) bulkBtn.style.display = 'none';
       document.getElementById('resultsCount').style.display = viewingSection ? 'none' : '';
       document.getElementById('addActionLabel').textContent = viewingAllSections ? 'Add Section' : 'Add Student';
       document.getElementById('addStudentBtn').disabled = !viewingAllSections && sectionNames.length === 0;
@@ -827,9 +830,13 @@
           <button type="button" class="btn-secondary" id="moveStudentBtn">Move</button>
         </div>
 
-        <div class="sc-book" style="margin-bottom:4px;">
+        <div class="sc-book" style="margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/></svg>
-          <span class="b">Currently reading: ${s.book ? escapeHtml(s.book) : 'Not set'}</span>
+          <span class="b">Currently reading:</span>
+          <select class="sort-select" id="detailBookSelect" style="flex:1;min-width:160px;">
+            ${buildBookOptionsHtml(s.book || '')}
+          </select>
+          <button type="button" class="btn-secondary" id="saveBookBtn">Set</button>
         </div>
 
         <div class="modal-section-title">
@@ -860,17 +867,29 @@
           <button class="btn-secondary" id="saveNoteBtn">Save Note</button>
         </div>
         <button class="btn-danger-text" id="removeBtn">Deactivate Student</button>
-        <button class="btn-danger-text student-delete-action" id="deleteStudentBtn">Delete Student</button>
       `;
 
       document.getElementById('detailCloseBtn').addEventListener('click', closeDetail);
+      document.getElementById('saveBookBtn').addEventListener('click', async event=>{
+        const btn = event.currentTarget;
+        const chosenBook = document.getElementById('detailBookSelect').value;
+        btn.disabled = true;
+        try {
+          await databaseRequest({action:'update_student_book', id:s.id, book:chosenBook});
+          s.book = chosenBook;
+          showToast(chosenBook ? `Currently reading set to "${chosenBook}"` : 'Currently reading cleared');
+        } catch (error) {
+          showError(error);
+        } finally {
+          btn.disabled = false;
+        }
+      });
       document.getElementById('saveNoteBtn').addEventListener('click', ()=>{
         s.notes = document.getElementById('notesArea').value;
         databaseRequest({action:'save_note', id:s.id, notes:s.notes})
           .then(()=>showToast(`Note saved for ${s.name}`)).catch(showError);
       });
       document.getElementById('removeBtn').addEventListener('click', ()=>deactivateStudent(s.id));
-      document.getElementById('deleteStudentBtn').addEventListener('click', ()=>deleteStudent(s.id));
       document.getElementById('moveStudentBtn').addEventListener('click', async event=>{
         const button = event.currentTarget;
         const sectionSelect = document.getElementById('detailStudentSection');
@@ -1031,10 +1050,42 @@
     // from the same LIBRARY_TITLES list used to validate every student's
     // book above, so a newly added student can only be set to read
     // something that actually exists in the Resources library.
+    function getBookOptionsList(){
+      if (libraryResources.length){
+        return libraryResources.slice().sort((a, b) => {
+          const la = parseInt(String(a.lexile || '450'), 10) || 450;
+          const lb = parseInt(String(b.lexile || '450'), 10) || 450;
+          const aBeg = la >= 350 && la <= 475 ? 0 : 1;
+          const bBeg = lb >= 350 && lb <= 475 ? 0 : 1;
+          return aBeg - bBeg || la - lb || String(a.title).localeCompare(String(b.title));
+        });
+      }
+      return LIBRARY_TITLES.map(t => ({ title: t, level: 'Grade 3', lexile: '' }));
+    }
+
+    function buildBookOptionsHtml(selectedTitle){
+      const items = getBookOptionsList();
+      const opts = ['<option value="">Not set</option>'];
+      items.forEach(item => {
+        const lex = parseInt(String(item.lexile || ''), 10);
+        const tag = !isNaN(lex) && lex <= 350
+          ? 'Foundational'
+          : (!isNaN(lex) && lex <= 475 ? 'Beginner Pre-Reading' : (item.level || ''));
+        const label = tag ? `${item.title} (${tag}${item.lexile ? ' · ' + item.lexile : ''})` : item.title;
+        const sel = item.title === selectedTitle ? ' selected' : '';
+        opts.push(`<option value="${escapeHtml(item.title)}"${sel}>${escapeHtml(label)}</option>`);
+      });
+      return opts.join('');
+    }
+
     function buildNewBookSelect(){
       const sel = document.getElementById('newBook');
-      sel.innerHTML = `<option value="">No book assigned</option>` +
-        LIBRARY_TITLES.map(t => `<option value="${t}">${t}</option>`).join('');
+      const items = getBookOptionsList();
+      const beginnerDefault = items.find(item => {
+        const lex = parseInt(String(item.lexile || ''), 10);
+        return !isNaN(lex) && lex >= 350 && lex <= 475;
+      }) || items[0];
+      sel.innerHTML = buildBookOptionsHtml(beginnerDefault ? beginnerDefault.title : '');
     }
 
     function openAddModal(){
@@ -1056,7 +1107,8 @@
     document.getElementById('addCloseBtn').addEventListener('click', closeAddModal);
     document.getElementById('addCancelBtn').addEventListener('click', closeAddModal);
     document.getElementById('importCancelBtn').addEventListener('click', closeAddModal);
-    document.getElementById('selectStudentsToDeleteBtn').addEventListener('click', openBulkDeleteModal);
+    const bulkBtnEl = document.getElementById('selectStudentsToDeleteBtn');
+    if (bulkBtnEl) bulkBtnEl.addEventListener('click', openBulkDeleteModal);
     document.getElementById('bulkDeleteCloseBtn').addEventListener('click', closeBulkDeleteModal);
     document.getElementById('bulkDeleteCancelBtn').addEventListener('click', closeBulkDeleteModal);
     document.getElementById('bulkDeleteOverlay').addEventListener('click', event=>{
