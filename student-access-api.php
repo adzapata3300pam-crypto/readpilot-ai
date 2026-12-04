@@ -176,6 +176,7 @@ try {
     $_SESSION['readpilot_student'] = [
         'id' => (int) $account['id'],
         'classroom_id' => (int) $account['classroom_id'],
+        'class_code' => $classCode,
         'session_token' => $sessionToken,
     ];
 

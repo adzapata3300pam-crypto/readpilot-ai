@@ -771,6 +771,11 @@
     setupAuditLog();
     window.setInterval(function () {
       fetch('auth-guard.php?keepalive=1', { credentials: 'same-origin' }).catch(function () {});
-    }, 240000);
+    }, 120000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') {
+        fetch('auth-guard.php?keepalive=1', { credentials: 'same-origin' }).catch(function () {});
+      }
+    });
   });
 }());

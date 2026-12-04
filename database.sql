@@ -376,3 +376,10 @@ CREATE TABLE IF NOT EXISTS student_reading_activity (
   CONSTRAINT fk_activity_section FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE,
   CONSTRAINT fk_activity_resource FOREIGN KEY (resource_id) REFERENCES resources(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS php_sessions (
+  id VARCHAR(128) PRIMARY KEY,
+  data MEDIUMBLOB NOT NULL,
+  updated_at INT UNSIGNED NOT NULL,
+  INDEX idx_php_sessions_updated (updated_at)
+) ENGINE=InnoDB;

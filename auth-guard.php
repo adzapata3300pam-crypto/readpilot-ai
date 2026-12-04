@@ -5,6 +5,50 @@ declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    if (PHP_SAPI !== 'cli') {
+        $handler = new class implements SessionHandlerInterface {
+            public function open(string $path, string $name): bool { return true; }
+            public function close(): bool { return true; }
+            public function read(string $id): string|false {
+                try {
+                    $stmt = db()->prepare('SELECT data FROM php_sessions WHERE id = ? LIMIT 1');
+                    $stmt->execute([$id]);
+                    $data = $stmt->fetchColumn();
+                    return $data === false ? '' : (string) $data;
+                } catch (Throwable $e) {
+                    return '';
+                }
+            }
+            public function write(string $id, string $data): bool {
+                try {
+                    $stmt = db()->prepare(
+                        'INSERT INTO php_sessions (id, data, updated_at) VALUES (?, ?, ?)
+                         ON DUPLICATE KEY UPDATE data = VALUES(data), updated_at = VALUES(updated_at)'
+                    );
+                    return $stmt->execute([$id, $data, time()]);
+                } catch (Throwable $e) {
+                    return false;
+                }
+            }
+            public function destroy(string $id): bool {
+                try {
+                    return db()->prepare('DELETE FROM php_sessions WHERE id = ?')->execute([$id]);
+                } catch (Throwable $e) {
+                    return false;
+                }
+            }
+            public function gc(int $max_lifetime): int|false {
+                try {
+                    $stmt = db()->prepare('DELETE FROM php_sessions WHERE updated_at < ?');
+                    $stmt->execute([time() - $max_lifetime]);
+                    return $stmt->rowCount();
+                } catch (Throwable $e) {
+                    return false;
+                }
+            }
+        };
+        session_set_save_handler($handler, true);
+    }
     ini_set('session.gc_maxlifetime', '86400');
     session_set_cookie_params([
         'lifetime' => 0,
