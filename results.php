@@ -477,7 +477,25 @@ $studentMode = current_student() !== null;
     });
     accuracyWrap.style.display = 'block';
 
-    if (results.trickyWords && results.trickyWords.length){
+    const rd = results.readingDetails || null;
+    const detailWords = rd && Array.isArray(rd.words) ? rd.words : [];
+    if (detailWords.length){
+      const rowsHtml = detailWords.slice(0, 12).map(item => {
+        const triesLabel = (item.attempts || 1) + ((item.attempts || 1) === 1 ? ' try' : ' tries');
+        const heard = Array.isArray(item.mistakes) && item.mistakes.length
+          ? ' · heard: <em>' + item.mistakes.slice(0, 3).map(escapeHtml).join(', ') + '</em>'
+          : '';
+        const phonics = Array.isArray(item.phonics) && item.phonics.length
+          ? ' · <span style="opacity:.85">' + item.phonics.map(escapeHtml).join(', ') + '</span>'
+          : '';
+        return `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:12px"><strong>${escapeHtml(item.word)}</strong> (Line ${Number(item.line) || 1}) — ${triesLabel}${heard}${phonics}</div>`;
+      }).join('');
+      const summaryLine = typeof rd.firstTryCorrect === 'number'
+        ? `<div style="margin-bottom:6px">First-try words: <strong>${rd.firstTryCorrect} / ${results.totalWords}</strong> · Retried words: <strong>${detailWords.length}</strong></div>`
+        : '';
+      trickyBox.innerHTML = '<i class="bx bx-flag"></i><strong>Detailed Word &amp; Phonics Log</strong>' + summaryLine + rowsHtml;
+      trickyBox.style.display = 'block';
+    } else if (results.trickyWords && results.trickyWords.length){
       trickyBox.innerHTML = '<i class="bx bx-flag"></i>Tricky words this time: ' +
         results.trickyWords.map(w => `<strong>${escapeHtml(w)}</strong>`).join(', ');
       trickyBox.style.display = 'block';

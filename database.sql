@@ -99,6 +99,7 @@ CREATE TABLE IF NOT EXISTS reading_sessions (
   accuracy TINYINT UNSIGNED NOT NULL,
   duration_seconds INT UNSIGNED NOT NULL DEFAULT 0,
   tricky_words TEXT NOT NULL,
+  reading_details LONGTEXT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE KEY uq_seed_session (teacher_id, student_id, book, created_at),
   INDEX idx_sessions_teacher (teacher_id, created_at),

@@ -114,7 +114,32 @@ function evaluate_session_heuristically(array $session, ?array $quiz, array $stu
     $narrative = implode(' ', $narrativeParts);
 
     // Phonics insight
-    if (!empty($trickyWords)) {
+    $details = !empty($session['reading_details']) ? (json_decode((string) $session['reading_details'], true) ?: []) : [];
+    $detailWords = is_array($details['words'] ?? null) ? $details['words'] : [];
+    $phonicsCounts = [];
+    $attemptHighlights = [];
+    foreach ($detailWords as $dw) {
+        $w = (string) ($dw['word'] ?? '');
+        $att = (int) ($dw['attempts'] ?? 1);
+        $mistakes = is_array($dw['mistakes'] ?? null) ? $dw['mistakes'] : [];
+        if ($w !== '') {
+            $desc = "{$w} ({$att} " . ($att === 1 ? 'try' : 'tries');
+            if (!empty($mistakes)) {
+                $desc .= '; heard: ' . implode('/', array_slice($mistakes, 0, 2));
+            }
+            $desc .= ')';
+            $attemptHighlights[] = $desc;
+        }
+        foreach ((array) ($dw['phonics'] ?? []) as $pTag) {
+            $phonicsCounts[$pTag] = ($phonicsCounts[$pTag] ?? 0) + 1;
+        }
+    }
+    arsort($phonicsCounts);
+
+    if (!empty($attemptHighlights)) {
+        $topPhonics = !empty($phonicsCounts) ? (' Focus phonics: ' . implode(', ', array_slice(array_keys($phonicsCounts), 0, 2)) . '.') : '';
+        $phonicsInsight = "Word-level decoding log: " . implode(', ', array_slice($attemptHighlights, 0, 4)) . "." . $topPhonics;
+    } elseif (!empty($trickyWords)) {
         $sampleWords = implode(', ', array_slice($trickyWords, 0, 3));
         $phonicsInsight = "Hesitation noted on targeted vocabulary: {$sampleWords}. Recommend reinforcing syllable division and silent letter identification.";
     } else {
@@ -183,6 +208,22 @@ function call_gemini_api(string $apiKey, array $session, ?array $quiz, array $st
     $duration = (int) ($session['duration_seconds'] ?? 0);
     $trickyWords = (string) ($session['tricky_words'] ?? 'None recorded');
     $grade = (string) ($student['grade_level'] ?? 'Grade 3');
+
+    $detailsSummary = 'None recorded';
+    if (!empty($session['reading_details'])) {
+        $decoded = json_decode((string) $session['reading_details'], true);
+        if (is_array($decoded) && !empty($decoded['words'])) {
+            $linesOut = [];
+            foreach (array_slice($decoded['words'], 0, 15) as $dw) {
+                $w = (string) ($dw['word'] ?? '');
+                $att = (int) ($dw['attempts'] ?? 1);
+                $mis = !empty($dw['mistakes']) ? implode(', ', array_slice((array) $dw['mistakes'], 0, 3)) : 'none';
+                $ph = !empty($dw['phonics']) ? implode('/', (array) $dw['phonics']) : 'general';
+                $linesOut[] = "{$w}: {$att} tries, misread as [{$mis}], phonics [{$ph}]";
+            }
+            $detailsSummary = implode('; ', $linesOut);
+        }
+    }
     
     $quizScore = $quiz ? (int) $quiz['score'] : 'N/A';
     $quizTotal = $quiz ? (int) $quiz['total_questions'] : 'N/A';
@@ -202,6 +243,7 @@ PERFORMANCE DATA:
 - Oral Reading Accuracy: {$accuracy}%
 - Session Duration: {$duration} seconds
 - Tricky / Paused Words: {$trickyWords}
+- Detailed Word Attempts & Phonics: {$detailsSummary}
 - Comprehension Quiz Score: {$quizScore} out of {$quizTotal}
 - Historical Baseline: {$prevWpm} avg WPM, {$prevAcc}% avg accuracy
 

@@ -362,7 +362,7 @@ $teacherId = (int) $user['id'];
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (($_GET['view'] ?? '') === 'sessions') {
         $statement = $pdo->prepare(
-            'SELECT rs.id, rs.student_id AS studentId, rs.book, rs.wpm, rs.accuracy, rs.duration_seconds, rs.tricky_words, UNIX_TIMESTAMP(rs.created_at) * 1000 AS ts,
+            'SELECT rs.id, rs.student_id AS studentId, rs.book, rs.wpm, rs.accuracy, rs.duration_seconds, rs.tricky_words, rs.reading_details, UNIX_TIMESTAMP(rs.created_at) * 1000 AS ts,
                     e.overall_progress_status AS ai_status, e.fluency_rating AS ai_fluency, e.comprehension_rating AS ai_comprehension,
                     e.progress_narrative AS ai_narrative, e.phonics_insight AS ai_phonics, e.comprehension_insight AS ai_comprehension_insight,
                     e.actionable_next_step AS ai_next_step, e.strengths_json, e.struggles_json,
@@ -965,8 +965,12 @@ try {
         $wpm = max(1, (int) ($_POST['wpm'] ?? 0));
         $accuracy = min(100, max(0, (int) ($_POST['accuracy'] ?? 0)));
         $book = trim((string) ($_POST['book'] ?? 'Free Reading'));
+        $readingDetailsRaw = (string) ($_POST['reading_details'] ?? '');
+        $readingDetails = ($readingDetailsRaw !== '' && json_decode($readingDetailsRaw, true) !== null)
+            ? mb_substr($readingDetailsRaw, 0, 65000, 'UTF-8')
+            : null;
         $pdo->beginTransaction();
-        $pdo->prepare('INSERT INTO reading_sessions (teacher_id, student_id, book, wpm, accuracy, duration_seconds, tricky_words) VALUES (?, ?, ?, ?, ?, ?, ?)')->execute([$teacherId, $studentId, $book, $wpm, $accuracy, (int) ($_POST['duration_seconds'] ?? 0), (string) ($_POST['tricky_words'] ?? '')]);
+        $pdo->prepare('INSERT INTO reading_sessions (teacher_id, student_id, book, wpm, accuracy, duration_seconds, tricky_words, reading_details) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')->execute([$teacherId, $studentId, $book, $wpm, $accuracy, (int) ($_POST['duration_seconds'] ?? 0), (string) ($_POST['tricky_words'] ?? ''), $readingDetails]);
         $sessionId = (int) $pdo->lastInsertId(); // NEW: needed so the recording can be linked to this session
         $newCount = (int) $student['sessions_count'] + 1;
         $newWpm = (int) round((((int) $student['wpm'] * (int) $student['sessions_count']) + $wpm) / $newCount);

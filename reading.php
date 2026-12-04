@@ -522,6 +522,7 @@ $studentMode = current_student() !== null;
             <span>Voice recognition</span>
             <select id="speechLanguage">
               <option value="en-US">English (US)</option>
+              <option value="en-PH">English (Philippines)</option>
               <option value="en-GB">English (UK)</option>
               <option value="en-AU">English (Australia)</option>
               <option value="en-CA">English (Canada)</option>
@@ -780,6 +781,8 @@ $studentMode = current_student() !== null;
     let mode = 'automatic';
     let everUsedManual = false; // drives whether the end-of-story report shows an accuracy stat
     let sessionStruggles = []; // tricky words logged during THIS reading (reset on "Read Again")
+    let wordTelemetry = new Map(); // key: "lineIndex:wordIndex" -> { word, displayWord, line, attempts, mistakes, phonics, markedTricky, solved }
+    let interimMatchedPerResult = new Map(); // resultIndex -> number of leading words already matched in interim
     let autoPlaying = false;
     let autoTimer = null;
     let recognition = null;
@@ -928,14 +931,85 @@ $studentMode = current_student() !== null;
     // session and sends the student to results.php, which renders a frozen, blurred replay of this stage
     // behind the results card — so it still visually reads as "the reading
     // page," just paused and out of focus.
+    function classifyPhonics(word){
+      const w = normalizeWord(word);
+      if (!w) return ['Sight / Short Word'];
+      const tags = [];
+      if (/(str|spr|scr|spl|bl|br|cl|cr|dr|fl|fr|gl|gr|pl|pr|sc|sk|sl|sm|sn|sp|st|sw|tr|tw)/.test(w)) tags.push('Consonant Blends');
+      if (/(sh|ch|th|wh|ph|ck|ng|qu)/.test(w)) tags.push('Digraphs');
+      if (/(igh|ea|ee|ai|ay|oa|ow|ou|oi|oy|au|aw|oo|ie|ei)/.test(w)) tags.push('Vowel Teams');
+      if (/(ar|er|ir|or|ur)/.test(w)) tags.push('R-Controlled Vowels');
+      if (w.length >= 4 && /[aeiou][bcdfghjklmnpqrstvwxyz]e$/.test(w)) tags.push('Silent-E (CVCe)');
+      const vowelGroups = w.match(/[aeiouy]+/g) || [];
+      if (vowelGroups.length >= 2 && w.length >= 7) tags.push('Multisyllabic');
+      if (!tags.length) tags.push('Short Vowels / CVC');
+      return tags;
+    }
+
+    function getWordTelemetryEntry(lIdx, wIdx, rawText){
+      const key = lIdx + ':' + wIdx;
+      let entry = wordTelemetry.get(key);
+      if (!entry){
+        const clean = normalizeWord(rawText);
+        entry = {
+          word: clean || String(rawText || '').trim(),
+          displayWord: String(rawText || '').trim(),
+          line: lIdx + 1,
+          attempts: 0,
+          mistakes: [],
+          phonics: classifyPhonics(clean),
+          markedTricky: false,
+          solved: false
+        };
+        wordTelemetry.set(key, entry);
+      }
+      return entry;
+    }
+
+    function buildReadingDetails(){
+      const wordEntries = Array.from(wordTelemetry.values());
+      const struggledWords = wordEntries.filter(e => e.attempts > 1 || e.mistakes.length > 0 || e.markedTricky);
+      const totalAttempts = wordEntries.reduce((sum, e) => sum + Math.max(1, e.attempts), 0);
+      const firstTryCorrect = Math.max(0, totalWords - struggledWords.length);
+      const phonicsSummary = {};
+      for (const entry of wordEntries){
+        const struggled = entry.attempts > 1 || entry.mistakes.length > 0 || entry.markedTricky;
+        for (const tag of entry.phonics){
+          if (!phonicsSummary[tag]) phonicsSummary[tag] = { total: 0, struggled: 0 };
+          phonicsSummary[tag].total += 1;
+          if (struggled) phonicsSummary[tag].struggled += 1;
+        }
+      }
+      return {
+        totalWords: totalWords,
+        firstTryCorrect: firstTryCorrect,
+        totalAttempts: totalAttempts,
+        retriedCount: struggledWords.length,
+        words: struggledWords.map(e => ({
+          word: e.displayWord || e.word,
+          line: e.line,
+          attempts: Math.max(1, e.attempts),
+          mistakes: e.mistakes,
+          phonics: e.phonics,
+          markedTricky: e.markedTricky
+        })),
+        phonicsSummary: phonicsSummary
+      };
+    }
+
     function goToResults(){
       const minutes = seconds / 60;
       const wpm = minutes > 0 ? Math.round(totalWords / minutes) : totalWords;
-      const trickyCount = sessionStruggles.length;
+      const readingDetails = buildReadingDetails();
+      const struggledSet = new Set([
+        ...sessionStruggles.map(w => w.word),
+        ...readingDetails.words.map(w => normalizeWord(w.word)).filter(Boolean)
+      ]);
+      const trickyCount = struggledSet.size;
       const accuracy = totalWords > 0
         ? Math.max(0, Math.min(100, Math.round(((totalWords - trickyCount) / totalWords) * 100)))
         : 100;
-      const uniqueTricky = [...new Set(sessionStruggles.map(w => w.word))];
+      const uniqueTricky = [...struggledSet];
 
       const results = {
         title: session.title,
@@ -950,11 +1024,12 @@ $studentMode = current_student() !== null;
         wpm: wpm,
         everUsedManual: everUsedManual,
         accuracy: accuracy,
-        trickyWords: uniqueTricky
+        trickyWords: uniqueTricky,
+        readingDetails: readingDetails
       };
 
       try { sessionStorage.setItem('readpilot-results', JSON.stringify(results)); } catch (e) { /* storage unavailable */ }
-      saveSessionAndLeave(wpm, accuracy, uniqueTricky);
+      saveSessionAndLeave(wpm, accuracy, uniqueTricky, readingDetails);
     }
 
   
@@ -990,8 +1065,8 @@ $studentMode = current_student() !== null;
       row.append(skip, again); card.append(h, p, row); box.appendChild(card);
     }
 
-    async function saveSessionAndLeave(wpm, accuracy, uniqueTricky){
-      const retry = () => saveSessionAndLeave(wpm, accuracy, uniqueTricky);
+    async function saveSessionAndLeave(wpm, accuracy, uniqueTricky, readingDetails){
+      const retry = () => saveSessionAndLeave(wpm, accuracy, uniqueTricky, readingDetails);
       try {
         if (!session.studentId){
           window.location.href = 'results.php';   // demo/test story with nothing to save
@@ -1005,6 +1080,7 @@ $studentMode = current_student() !== null;
             accuracy: accuracy,
             duration_seconds: Math.round(seconds),
             tricky_words: uniqueTricky.join(', '),
+            reading_details: JSON.stringify(readingDetails || {}),
             csrf_token: READER_CSRF_TOKEN
           };
           if (IS_STUDENT_READER){
@@ -1334,9 +1410,21 @@ $studentMode = current_student() !== null;
       }
       recognition.lang = speechLanguageEl.value;
       recognition.continuous = true;
-      recognition.interimResults = false;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 3;
+      interimMatchedPerResult.clear();
 
       const activeRecognition = recognition;
+      activeRecognition.onstart = () => {
+        if (listening && recognition === activeRecognition){
+          listenStatusEl.textContent = 'Microphone active — read the highlighted word aloud…';
+        }
+      };
+      activeRecognition.onspeechstart = () => {
+        if (listening && recognition === activeRecognition){
+          listenStatusEl.textContent = 'Hearing your voice…';
+        }
+      };
       activeRecognition.onresult = handleRecognitionResult;
       activeRecognition.onerror = (e) => {
         if (e.error === 'no-speech'){
@@ -1359,6 +1447,7 @@ $studentMode = current_student() !== null;
       activeRecognition.onend = () => {
         // Some browsers stop recognition periodically on their own; restart
         // seamlessly as long as the student is still in listening mode.
+        interimMatchedPerResult.clear();
         if (listening && recognition === activeRecognition){
           clearTimeout(recognitionRestartTimer);
           recognitionRestartTimer = setTimeout(() => {
@@ -1412,44 +1501,84 @@ $studentMode = current_student() !== null;
     }
 
     function handleRecognitionResult(event){
-      const spokenWords = [];
-      let heardUnclearSpeech = false;
       for (let i = event.resultIndex; i < event.results.length; i++){
         const result = event.results[i];
-        if (!result.isFinal) continue;
-        const confidence = result[0].confidence;
-        if (Number.isFinite(confidence) && confidence > 0 && confidence < 0.35){
-          heardUnclearSpeech = true;
+        const altWordsList = [];
+        for (let a = 0; a < result.length; a++){
+          const words = String(result[a].transcript || '').trim().split(/\s+/).map(normalizeWord).filter(Boolean);
+          if (words.length) altWordsList.push(words);
+        }
+        if (!altWordsList.length) continue;
+
+        const primaryWords = altWordsList[0];
+        const alreadyMatched = interimMatchedPerResult.get(i) || 0;
+        everUsedManual = true;
+
+        if (!result.isFinal){
+          listenStatusEl.textContent = 'Hearing: "' + primaryWords.join(' ') + '"';
+          let matchedCount = alreadyMatched;
+          for (let idx = alreadyMatched; idx < primaryWords.length; idx++){
+            const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
+            if (!targetEl) break;
+            const targetNorm = normalizeWord(targetEl.textContent);
+            const matched = altWordsList.some(words => words[idx] && soundsLikeMatch(words[idx], targetNorm));
+            if (!matched) break;
+            const entry = getWordTelemetryEntry(lineIndex, wordIndex, targetEl.textContent);
+            if (!entry.solved){
+              entry.attempts += 1;
+              entry.solved = true;
+            }
+            matchedCount = idx + 1;
+            acceptWordBtn.classList.remove('show');
+            markTrickyBtn.classList.remove('show');
+            targetEl.classList.add('correct-flash');
+            setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
+            resetStuckTimer();
+            setWord(wordIndex + 1);
+          }
+          interimMatchedPerResult.set(i, matchedCount);
           continue;
         }
-        spokenWords.push(...result[0].transcript.trim().split(/\s+/).map(normalizeWord).filter(Boolean));
-      }
-      if (!spokenWords.length){
-        if (heardUnclearSpeech){
-          listenStatusEl.textContent = 'I heard that unclearly. Please try again; it won’t count as incorrect.';
-          acceptWordBtn.classList.add('show');
-          markTrickyBtn.classList.add('show');
-          resetStuckTimer();
-        }
-        return;
-      }
-      everUsedManual = true;
-      listenStatusEl.textContent = 'Heard: "' + spokenWords.join(' ') + '"';
 
-      for (const spokenWord of spokenWords){
-        const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
-        if (!targetEl) break;
-        if (!soundsLikeMatch(spokenWord, normalizeWord(targetEl.textContent))){
-          listenStatusEl.textContent = 'Heard "' + spokenWord + '". Try the highlighted word again; it won’t be marked incorrect.';
-          acceptWordBtn.classList.add('show');
-          markTrickyBtn.classList.add('show');
-          break;
+        // Final result: process any words not yet matched during interim
+        interimMatchedPerResult.delete(i);
+        const remaining = primaryWords.slice(alreadyMatched);
+        if (!remaining.length) continue;
+        listenStatusEl.textContent = 'Heard: "' + primaryWords.join(' ') + '"';
+
+        for (let offset = 0; offset < remaining.length; offset++){
+          const idx = alreadyMatched + offset;
+          const spokenWord = remaining[offset];
+          const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
+          if (!targetEl) break;
+          const targetRaw = targetEl.textContent;
+          const targetNorm = normalizeWord(targetRaw);
+          const entry = getWordTelemetryEntry(lineIndex, wordIndex, targetRaw);
+          const matched = altWordsList.some(words => words[idx] && soundsLikeMatch(words[idx], targetNorm));
+
+          if (!matched){
+            entry.attempts += 1;
+            if (spokenWord && entry.mistakes[entry.mistakes.length - 1] !== spokenWord){
+              entry.mistakes.push(spokenWord);
+            }
+            listenStatusEl.textContent = 'Heard "' + spokenWord + '" — try "' + targetRaw + '" again (Attempt ' + entry.attempts + ')';
+            acceptWordBtn.classList.add('show');
+            markTrickyBtn.classList.add('show');
+            resetStuckTimer();
+            break;
+          }
+
+          if (!entry.solved){
+            entry.attempts += 1;
+            entry.solved = true;
+          }
+          acceptWordBtn.classList.remove('show');
+          markTrickyBtn.classList.remove('show');
+          targetEl.classList.add('correct-flash');
+          setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
+          resetStuckTimer();
+          setWord(wordIndex + 1);
         }
-        acceptWordBtn.classList.remove('show');
-        markTrickyBtn.classList.remove('show');
-        targetEl.classList.add('correct-flash');
-        setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
-        setWord(wordIndex + 1);
       }
     }
 
@@ -1474,6 +1603,9 @@ $studentMode = current_student() !== null;
       everUsedManual = true;
       targetEl.classList.add('struggled');
       const cleanWord = normalizeWord(targetEl.textContent);
+      const entry = getWordTelemetryEntry(lineIndex, wordIndex, targetEl.textContent);
+      entry.attempts = Math.max(1, entry.attempts);
+      entry.markedTricky = true;
       addStruggleWord(targetEl.textContent);
       sessionStruggles.push({ word: cleanWord, line: lineIndex + 1 });
       acceptWordBtn.classList.remove('show');

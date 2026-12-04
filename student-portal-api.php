@@ -218,6 +218,10 @@ $wpm = min(65535, max(1, (int) ($_POST['wpm'] ?? 0)));
 $accuracy = min(100, max(0, (int) ($_POST['accuracy'] ?? 0)));
 $duration = min(4294967295, max(0, (int) ($_POST['duration_seconds'] ?? 0)));
 $trickyWords = mb_substr((string) ($_POST['tricky_words'] ?? ''), 0, 1000, 'UTF-8');
+$readingDetailsRaw = (string) ($_POST['reading_details'] ?? '');
+$readingDetails = ($readingDetailsRaw !== '' && json_decode($readingDetailsRaw, true) !== null)
+    ? mb_substr($readingDetailsRaw, 0, 65000, 'UTF-8')
+    : null;
 
 try {
     $pdo->beginTransaction();
@@ -234,10 +238,10 @@ try {
 
     $insert = $pdo->prepare(
         'INSERT INTO reading_sessions
-         (teacher_id, student_id, book, wpm, accuracy, duration_seconds, tricky_words)
-         VALUES (?, ?, ?, ?, ?, ?, ?)'
+         (teacher_id, student_id, book, wpm, accuracy, duration_seconds, tricky_words, reading_details)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     );
-    $insert->execute([$teacherId, $studentId, $book, $wpm, $accuracy, $duration, $trickyWords]);
+    $insert->execute([$teacherId, $studentId, $book, $wpm, $accuracy, $duration, $trickyWords, $readingDetails]);
     $sessionId = (int) $pdo->lastInsertId();
 
     $newCount = (int) $studentRecord['sessions_count'] + 1;
