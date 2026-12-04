@@ -323,9 +323,11 @@ if (!is_array($requestDraft)) {
             Sign In <i class='bx bx-right-arrow-alt'></i>
           </button>
         </form>
+        <?php if (($_GET['role'] ?? '') !== 'admin'): ?>
         <div class="auth-footer">
           Don't have an account? <a id="goToRequest">Request access</a>
         </div>
+        <?php endif; ?>
       </div>
 
       <!-- ---------- REQUEST ACCESS VIEW ---------- -->
