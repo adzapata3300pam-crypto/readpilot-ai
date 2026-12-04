@@ -719,7 +719,7 @@
      ===================================================================== */
   function setupAuditLog() {
     var page = document.getElementById('auditPage');
-    if (!page) return;
+    if (!page || page.dataset.auditGrouped === 'true') return;
 
     var tabs = Array.prototype.slice.call(page.querySelectorAll('.tabs .tab'));
     var entries = Array.prototype.slice.call(page.querySelectorAll('.audit-row'));

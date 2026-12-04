@@ -27,6 +27,35 @@
 .btn-solid:hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 var(--green-dark), 0 4px 10px rgba(76,99,210,0.3);}
 .btn-outline{background:var(--card);border:1.5px solid var(--border);color:var(--ink);border-radius:11px;padding:10px 18px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:7px;transition:transform .12s steps(2), box-shadow .12s steps(2), border-color .15s ease;}
 .btn-outline:hover{transform:translate(-2px,-2px);border-color:var(--green-dark);box-shadow:2px 2px 0 var(--green-dark);}
+.audit-group{border-bottom:1px solid var(--border);}
+.audit-group:last-of-type{border-bottom:none;}
+.audit-group-header{display:flex;align-items:center;gap:14px;padding:15px 8px;cursor:pointer;border-radius:12px;transition:background .14s ease;}
+.audit-group-header:hover{background:var(--bg);}
+.audit-avatar{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#fff;flex-shrink:0;}
+.audit-group-info{flex:1;min-width:0;}
+.audit-group-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:800;color:var(--ink);}
+.audit-role-pill{font-size:10.5px;font-weight:800;padding:2px 9px;border-radius:20px;background:var(--bg);color:var(--muted);text-transform:capitalize;}
+.audit-role-pill.admin{background:rgba(139,107,209,0.14);color:#8b6bd1;}
+.audit-role-pill.teacher{background:rgba(63,149,172,0.14);color:#3f95ac;}
+.audit-count-pill{font-size:11px;font-weight:800;padding:2px 9px;border-radius:20px;background:rgba(76,99,210,0.12);color:var(--green);}
+.audit-group-preview{font-size:12.5px;color:var(--muted);font-weight:600;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.audit-group-right{display:flex;align-items:center;gap:12px;flex-shrink:0;}
+.audit-chevron{width:28px;height:28px;border-radius:8px;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);transition:transform .18s ease, border-color .15s ease, color .15s ease;}
+.audit-group.open .audit-chevron{transform:rotate(180deg);border-color:var(--green);color:var(--green);}
+.audit-group-list{display:none;padding:2px 6px 14px 58px;}
+.audit-group.open .audit-group-list{display:block;}
+.audit-subrow{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:10px 12px;border-radius:10px;border-left:3px solid var(--green);margin-bottom:6px;background:var(--bg);}
+.audit-subrow:last-child{margin-bottom:0;}
+.audit-subrow-body{flex:1;min-width:0;}
+.audit-subrow-text{font-size:13px;color:var(--ink);font-weight:600;line-height:1.45;}
+.audit-subrow-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;}
+.audit-empty{padding:28px 12px;text-align:center;color:var(--muted);font-size:13.5px;font-weight:600;}
+@media (max-width:640px){
+  .audit-group-header{flex-wrap:wrap;}
+  .audit-group-right{width:100%;justify-content:space-between;padding-left:52px;}
+  .audit-group-list{padding-left:12px;}
+  .audit-subrow{flex-direction:column;gap:4px;}
+}
 </style>
 </head>
 <body>
@@ -104,7 +133,7 @@
       </div>
     </div>
 
-    <div id="auditPage">
+    <div id="auditPage" data-audit-grouped="true">
       <div class="controls">
         <div class="tabs">
           <div class="tab active" data-filter="all">All Events</div>
@@ -126,115 +155,11 @@
           </div>
         </div>
 
-        <div class="audit-row" data-type="user">
-          <div class="audit-icon create"><i class='bx bx-user-plus'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> added a teacher account for <b>Priya Nair</b></div>
-            <div class="audit-meta"><span class="audit-tag">User Management</span> Grade 1 · Section A</div>
-          </div>
-          <div class="audit-time">Aug 21 · 9:12 AM</div>
+        <div id="auditGroupsContainer">
+          <div class="audit-empty">Loading activity log...</div>
         </div>
 
-        <div class="audit-row" data-type="login">
-          <div class="audit-icon login"><i class='bx bx-log-in-circle'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Elena Hernandez</b> logged in from a new device</div>
-            <div class="audit-meta"><span class="audit-tag">Login</span> Chrome on macOS</div>
-          </div>
-          <div class="audit-time">Aug 21 · 8:03 AM</div>
-        </div>
-
-        <div class="audit-row" data-type="user">
-          <div class="audit-icon deactivate"><i class='bx bx-user-x'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> deactivated the account for <b>Marco Villanueva</b></div>
-            <div class="audit-meta"><span class="audit-tag">User Management</span> Reason: left the school</div>
-          </div>
-          <div class="audit-time">Aug 20 · 4:47 PM</div>
-        </div>
-
-        <div class="audit-row" data-type="roster">
-          <div class="audit-icon update"><i class='bx bx-transfer'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> moved <b>Carmen Reyes</b> to Grade 3 · Section B</div>
-            <div class="audit-meta"><span class="audit-tag">Roster</span> Previously Section A</div>
-          </div>
-          <div class="audit-time">Aug 19 · 2:30 PM</div>
-        </div>
-
-        <div class="audit-row" data-type="login">
-          <div class="audit-icon login"><i class='bx bx-log-in-circle'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Diego Fuentes</b> logged in</div>
-            <div class="audit-meta"><span class="audit-tag">Login</span> Safari on iPad</div>
-          </div>
-          <div class="audit-time">Aug 19 · 7:41 AM</div>
-        </div>
-
-        <div class="audit-row" data-type="user">
-          <div class="audit-icon update"><i class='bx bx-edit-alt'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> updated contact details for <b>Liza Cortez</b></div>
-            <div class="audit-meta"><span class="audit-tag">User Management</span> Email address changed</div>
-          </div>
-          <div class="audit-time">Aug 18 · 3:12 PM</div>
-        </div>
-
-        <div class="audit-row" data-type="roster">
-          <div class="audit-icon update"><i class='bx bx-transfer'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> assigned <b>Noel Bautista</b> to Grade 4 · Section A</div>
-            <div class="audit-meta"><span class="audit-tag">Roster</span> New homeroom assignment</div>
-          </div>
-          <div class="audit-time">Aug 18 · 11:05 AM</div>
-        </div>
-
-        <div class="audit-row" data-type="user">
-          <div class="audit-icon create"><i class='bx bx-user-plus'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Ana Cabrera</b> added an admin account for <b>Rafael Santos</b></div>
-            <div class="audit-meta"><span class="audit-tag">User Management</span> Role: Admin</div>
-          </div>
-          <div class="audit-time">Aug 17 · 5:15 PM</div>
-        </div>
-
-        <div class="audit-row" data-type="login">
-          <div class="audit-icon login"><i class='bx bx-log-in-circle'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Priya Nair</b> logged in for the first time</div>
-            <div class="audit-meta"><span class="audit-tag">Login</span> Chrome on Windows</div>
-          </div>
-          <div class="audit-time">Aug 17 · 9:00 AM</div>
-        </div>
-
-        <div class="audit-row" data-type="user">
-          <div class="audit-icon deactivate"><i class='bx bx-user-x'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> deactivated the account for <b>Grace Salvador</b></div>
-            <div class="audit-meta"><span class="audit-tag">User Management</span> Reason: role change</div>
-          </div>
-          <div class="audit-time">Aug 15 · 1:22 PM</div>
-        </div>
-
-        <div class="audit-row" data-type="roster">
-          <div class="audit-icon update"><i class='bx bx-transfer'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> moved <b>Joaquin Perez</b> to Grade 3 · Section B</div>
-            <div class="audit-meta"><span class="audit-tag">Roster</span> Previously Section A</div>
-          </div>
-          <div class="audit-time">Aug 14 · 10:47 AM</div>
-        </div>
-
-        <div class="audit-row" data-type="user">
-          <div class="audit-icon create"><i class='bx bx-user-plus'></i></div>
-          <div class="audit-body">
-            <div class="audit-text"><b>Rafael Santos</b> added a teacher account for <b>Noel Bautista</b></div>
-            <div class="audit-meta"><span class="audit-tag">User Management</span> Grade 4 · Section A</div>
-          </div>
-          <div class="audit-time">Aug 12 · 4:00 PM</div>
-        </div>
-
-        <div class="panel-footer">
+        <div class="panel-footer" style="display:none;">
           <button class="load-more">
             Load More
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
@@ -266,32 +191,216 @@
   </script>
   <script src="admin-shared-ui.js"></script>
   <script>
-    fetch('admin-api.php?view=audit').then(response=>response.json()).then(result=>{
-      if (!Array.isArray(result.audit)) return;
-      var panel = document.querySelector('.panel');
-      var footer = panel && panel.querySelector('.panel-footer');
-      panel.querySelectorAll('.audit-row').forEach(function(row){ row.remove(); });
-      result.audit.forEach(function(item){
-        var row = document.createElement('div');
-        row.className = 'audit-row';
+    (function(){
+      var allItems = [];
+      var activeFilter = 'all';
+      var VISIBLE_STEP = 10;
+      var visibleGroups = VISIBLE_STEP;
+      var container = document.getElementById('auditGroupsContainer');
+      var countEl = document.getElementById('auditResultsCount');
+      var footer = document.querySelector('#auditPage .panel-footer');
+      var loadMoreBtn = document.querySelector('#auditPage .load-more');
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('#auditPage .tabs .tab'));
+      var avatarColors = ['#4c63d2', '#8b6bd1', '#dd9636', '#3f95ac', '#d1495b'];
+
+      function categorize(item) {
         var act = String(item.action || '').toLowerCase();
         var role = String(item.actor_role || '').toLowerCase();
-        if (act.indexOf('login') !== -1 || act.indexOf('logout') !== -1) row.dataset.type = 'login';
-        else if (act.indexOf('student') !== -1 || act.indexOf('section') !== -1 || act.indexOf('classroom') !== -1) row.dataset.type = 'roster';
-        else if (role === 'teacher' || act.indexOf('resource') !== -1 || act.indexOf('recommendation') !== -1 || act.indexOf('recording') !== -1) row.dataset.type = 'teacher';
-        else row.dataset.type = 'user';
+        if (act.indexOf('login') !== -1 || act.indexOf('logout') !== -1) return 'login';
+        if (act.indexOf('student') !== -1 || act.indexOf('section') !== -1 || act.indexOf('classroom') !== -1) return 'roster';
+        if (role === 'teacher' || act.indexOf('resource') !== -1 || act.indexOf('recommendation') !== -1 || act.indexOf('recording') !== -1) return 'teacher';
+        return 'user';
+      }
 
-        row.innerHTML = '<div class="audit-icon update"><i class="bx bx-history"></i></div><div class="audit-body"><div class="audit-text"></div><div class="audit-meta"><span class="audit-tag"></span> <span class="audit-role-label"></span></div></div><div class="audit-time"></div>';
-        row.querySelector('.audit-text').textContent = item.actor + ' · ' + item.details;
-        row.querySelector('.audit-tag').textContent = item.action;
-        row.querySelector('.audit-role-label').textContent = role ? ('Role: ' + role) : '';
-        var parsedDate = new Date(String(item.created_at || '').replace(' ', 'T') + (String(item.created_at || '').includes('T') ? '' : 'Z'));
-        row.querySelector('.audit-time').textContent = isNaN(parsedDate.getTime()) ? String(item.created_at || '') : parsedDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
-        if (footer) panel.insertBefore(row, footer); else panel.appendChild(row);
+      function formatTime(raw) {
+        var str = String(raw || '');
+        var parsedDate = new Date(str.replace(' ', 'T') + (str.indexOf('T') !== -1 ? '' : 'Z'));
+        return isNaN(parsedDate.getTime()) ? str : parsedDate.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' });
+      }
+
+      function initials(name) {
+        return String(name || 'S').split(' ').filter(Boolean).map(function(p){ return p[0]; }).slice(0, 2).join('').toUpperCase() || 'S';
+      }
+
+      function colorFor(name) {
+        var sum = 0;
+        var s = String(name || '');
+        for (var i = 0; i < s.length; i++) sum += s.charCodeAt(i);
+        return avatarColors[sum % avatarColors.length];
+      }
+
+      function render() {
+        var filtered = allItems.filter(function(item) {
+          return activeFilter === 'all' || item._type === activeFilter;
+        });
+
+        var groupsMap = new Map();
+        filtered.forEach(function(item) {
+          var actor = String(item.actor || 'System');
+          var role = String(item.actor_role || '').toLowerCase();
+          var email = String(item.actor_email || '');
+          var key = (email || actor) + '|' + role;
+          if (!groupsMap.has(key)) {
+            groupsMap.set(key, { actor: actor, role: role, email: email, items: [] });
+          }
+          groupsMap.get(key).items.push(item);
+        });
+
+        var groups = Array.from(groupsMap.values());
+        container.innerHTML = '';
+
+        if (groups.length === 0) {
+          container.innerHTML = '<div class="audit-empty">No audit events match this filter.</div>';
+          if (countEl) countEl.textContent = '0 events';
+          if (footer) footer.style.display = 'none';
+          return;
+        }
+
+        var shownGroups = groups.slice(0, visibleGroups);
+        shownGroups.forEach(function(group) {
+          var wrap = document.createElement('div');
+          wrap.className = 'audit-group';
+
+          var latest = group.items[0];
+          var header = document.createElement('div');
+          header.className = 'audit-group-header';
+          header.setAttribute('role', 'button');
+          header.setAttribute('tabindex', '0');
+          header.setAttribute('aria-expanded', 'false');
+
+          var avatar = document.createElement('div');
+          avatar.className = 'audit-avatar';
+          avatar.style.background = colorFor(group.actor);
+          avatar.textContent = initials(group.actor);
+
+          var info = document.createElement('div');
+          info.className = 'audit-group-info';
+
+          var title = document.createElement('div');
+          title.className = 'audit-group-title';
+          var nameSpan = document.createElement('span');
+          nameSpan.textContent = group.actor;
+          title.appendChild(nameSpan);
+
+          if (group.role) {
+            var rolePill = document.createElement('span');
+            rolePill.className = 'audit-role-pill ' + group.role;
+            rolePill.textContent = group.role;
+            title.appendChild(rolePill);
+          }
+
+          var countPill = document.createElement('span');
+          countPill.className = 'audit-count-pill';
+          countPill.textContent = group.items.length + (group.items.length === 1 ? ' action' : ' actions');
+          title.appendChild(countPill);
+
+          var preview = document.createElement('div');
+          preview.className = 'audit-group-preview';
+          preview.textContent = 'Latest: ' + latest.action + ' — ' + latest.details;
+
+          info.appendChild(title);
+          info.appendChild(preview);
+
+          var right = document.createElement('div');
+          right.className = 'audit-group-right';
+          var timeEl = document.createElement('div');
+          timeEl.className = 'audit-time';
+          timeEl.textContent = formatTime(latest.created_at);
+          var chev = document.createElement('div');
+          chev.className = 'audit-chevron';
+          chev.innerHTML = '<i class="bx bx-chevron-down"></i>';
+          right.appendChild(timeEl);
+          right.appendChild(chev);
+
+          header.appendChild(avatar);
+          header.appendChild(info);
+          header.appendChild(right);
+
+          var list = document.createElement('div');
+          list.className = 'audit-group-list';
+          group.items.forEach(function(item) {
+            var sub = document.createElement('div');
+            sub.className = 'audit-subrow';
+
+            var subBody = document.createElement('div');
+            subBody.className = 'audit-subrow-body';
+            var subText = document.createElement('div');
+            subText.className = 'audit-subrow-text';
+            subText.textContent = item.details || item.action;
+            var subMeta = document.createElement('div');
+            subMeta.className = 'audit-subrow-meta';
+            var tag = document.createElement('span');
+            tag.className = 'audit-tag';
+            tag.textContent = item.action;
+            subMeta.appendChild(tag);
+            subBody.appendChild(subText);
+            subBody.appendChild(subMeta);
+
+            var subTime = document.createElement('div');
+            subTime.className = 'audit-time';
+            subTime.textContent = formatTime(item.created_at);
+
+            sub.appendChild(subBody);
+            sub.appendChild(subTime);
+            list.appendChild(sub);
+          });
+
+          function toggleGroup() {
+            var isOpen = wrap.classList.toggle('open');
+            header.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+          }
+          header.addEventListener('click', toggleGroup);
+          header.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleGroup(); }
+          });
+
+          wrap.appendChild(header);
+          wrap.appendChild(list);
+          container.appendChild(wrap);
+        });
+
+        if (countEl) {
+          countEl.textContent = groups.length + (groups.length === 1 ? ' user' : ' users') + ' · ' + filtered.length + (filtered.length === 1 ? ' event' : ' events');
+        }
+        if (footer) {
+          footer.style.display = visibleGroups >= groups.length ? 'none' : '';
+        }
+      }
+
+      tabs.forEach(function(tab) {
+        tab.addEventListener('click', function() {
+          tabs.forEach(function(t) { t.classList.remove('active'); });
+          tab.classList.add('active');
+          activeFilter = tab.dataset.filter || 'all';
+          visibleGroups = VISIBLE_STEP;
+          render();
+        });
       });
-      var countEl = document.getElementById('auditResultsCount');
-      if (countEl) countEl.textContent = result.audit.length + ' events';
-    }).catch(function(){});
+
+      if (loadMoreBtn) {
+        loadMoreBtn.addEventListener('click', function() {
+          visibleGroups += VISIBLE_STEP;
+          render();
+        });
+      }
+
+      fetch('admin-api.php?view=audit')
+        .then(function(response){ return response.json(); })
+        .then(function(result){
+          if (!Array.isArray(result.audit)) {
+            container.innerHTML = '<div class="audit-empty">Unable to load audit log.</div>';
+            return;
+          }
+          allItems = result.audit.map(function(item) {
+            item._type = categorize(item);
+            return item;
+          });
+          render();
+        })
+        .catch(function(){
+          container.innerHTML = '<div class="audit-empty">Unable to load audit log.</div>';
+        });
+    })();
   </script>
 </body>
 </html>
