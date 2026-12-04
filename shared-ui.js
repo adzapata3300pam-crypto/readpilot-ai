@@ -777,6 +777,9 @@
     setupSupport();
     setupSettingsPersistence();
     setupLogoutLinks();
+    window.setInterval(function () {
+      fetch('auth-guard.php?keepalive=1', { credentials: 'same-origin' }).catch(function () {});
+    }, 240000);
   });
 }());
 

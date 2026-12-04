@@ -5,12 +5,26 @@ declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    ini_set('session.gc_maxlifetime', '86400');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+
+if (isset($_GET['keepalive']) && basename((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === 'auth-guard.php') {
+    $_SESSION['last_keepalive'] = time();
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['ok' => !empty($_SESSION['readpilot_user'])]);
+    exit;
+}
 
 function current_user(): ?array
 {
