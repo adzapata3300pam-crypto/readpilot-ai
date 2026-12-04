@@ -130,7 +130,9 @@ $studentMode = current_student() !== null;
     background:var(--card);border:1.5px solid var(--border);border-radius:16px;
     padding:20px;margin-bottom:14px;
   }
-  .echo-sentence{font-family:'Poppins',sans-serif;font-size:20px;font-weight:700;line-height:1.5;margin:10px 0 14px;}
+  .echo-sentence{font-family:'Poppins',sans-serif;font-size:20px;font-weight:700;line-height:1.65;margin:10px 0 14px;}
+  .echo-word{display:inline-block;padding:1px 4px;border-radius:7px;transition:background .12s ease,color .12s ease;}
+  .echo-word.active{background:rgba(143,214,124,0.28);color:var(--accent);}
   .panel{display:none;}
   .panel.active{display:block;}
   .empty-note{
@@ -390,22 +392,80 @@ $studentMode = current_student() !== null;
       });
   }
 
+  let slowRunId = 0;
+  let slowTimer = null;
+  function stopSlowSpeech(){
+    slowRunId += 1;
+    if (slowTimer) { clearTimeout(slowTimer); slowTimer = null; }
+    document.querySelectorAll('.echo-word.active').forEach(w => w.classList.remove('active'));
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+
+  function speakSlowlyWordByWord(sentenceEl){
+    stopSlowSpeech();
+    const runId = slowRunId;
+    const wordEls = Array.from(sentenceEl.querySelectorAll('.echo-word'));
+    if (!wordEls.length) return;
+    let idx = 0;
+
+    function step(){
+      if (runId !== slowRunId) return;
+      wordEls.forEach(w => w.classList.remove('active'));
+      if (idx >= wordEls.length) return;
+      const el = wordEls[idx];
+      el.classList.add('active');
+      const cleanWord = el.textContent.replace(/[^a-zA-Z0-9'-]/g, '') || el.textContent;
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(cleanWord);
+        u.lang = 'en-US';
+        u.rate = 0.55;
+        let advanced = false;
+        const next = () => {
+          if (advanced || runId !== slowRunId) return;
+          advanced = true;
+          idx += 1;
+          slowTimer = setTimeout(step, 450);
+        };
+        u.onend = next;
+        u.onerror = next;
+        try {
+          window.speechSynthesis.speak(u);
+          // Fallback timer in case a browser never fires onend
+          slowTimer = setTimeout(next, 2200);
+        } catch (e) {
+          next();
+        }
+      } else {
+        idx += 1;
+        slowTimer = setTimeout(step, 700);
+      }
+    }
+    step();
+  }
+
   function renderEcho(){
     const list = document.getElementById('echoList');
     list.innerHTML = '';
     ECHO_SENTENCES.forEach(item => {
       const el = document.createElement('div');
       el.className = 'echo-card';
+      const wordsHtml = item.text.split(/\s+/).map(w => `<span class="echo-word">${w}</span>`).join(' ');
       el.innerHTML = `
         <span class="cue-tag">${item.level}</span>
-        <div class="echo-sentence">${item.text}</div>
+        <div class="echo-sentence">${wordsHtml}</div>
         <div class="cue-actions">
           <button type="button" class="cue-btn listen-btn" style="flex:0 1 auto;padding:10px 16px;"><i class='bx bx-volume-full'></i> Listen First (Model)</button>
           <button type="button" class="cue-btn slow-btn" style="flex:0 1 auto;padding:10px 16px;"><i class='bx bx-play'></i> Read Slowly</button>
         </div>
       `;
-      el.querySelector('.listen-btn').addEventListener('click', () => speakText(item.text, 0.9));
-      el.querySelector('.slow-btn').addEventListener('click', () => speakText(item.text, 0.68));
+      const sentenceEl = el.querySelector('.echo-sentence');
+      el.querySelector('.listen-btn').addEventListener('click', () => {
+        stopSlowSpeech();
+        speakText(item.text, 0.9);
+      });
+      el.querySelector('.slow-btn').addEventListener('click', () => speakSlowlyWordByWord(sentenceEl));
       list.appendChild(el);
     });
   }
