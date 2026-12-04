@@ -1020,8 +1020,7 @@ $studentMode = current_student() !== null;
     }
 
     function goToResults(){
-      const minutes = seconds / 60;
-      const wpm = minutes > 0 ? Math.round(totalWords / minutes) : totalWords;
+      const wpm = seconds > 0 ? Math.round((totalWords / seconds) * 60) : totalWords;
       const readingDetails = buildReadingDetails();
       const struggledSet = new Set([
         ...sessionStruggles.map(w => w.word),

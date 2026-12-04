@@ -212,6 +212,17 @@ $studentMode = current_student() !== null;
   .accuracy-track{height:9px;background:var(--line);border-radius:99px;overflow:hidden;}
   .accuracy-fill{height:100%;border-radius:99px;background:linear-gradient(90deg, var(--accent-strong), var(--accent));width:0%;transition:width .8s cubic-bezier(.2,.9,.25,1) .2s;}
 
+  .wpm-formula-box{
+    background:rgba(255,255,255,0.04);border:1px solid var(--line);border-radius:12px;
+    padding:10px 13px;margin-bottom:16px;text-align:center;font-size:12px;color:var(--muted);line-height:1.5;
+  }
+  .wpm-formula-box strong{color:var(--ink);font-weight:800;}
+  .wpm-formula-label{display:block;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--accent);margin-bottom:2px;}
+  .phil-iri-pill{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:99px;letter-spacing:.2px;}
+  .phil-iri-pill.independent{background:rgba(143,214,124,0.18);color:var(--accent);border:1px solid rgba(143,214,124,.35);}
+  .phil-iri-pill.instructional{background:rgba(255,184,119,0.18);color:#ffb877;border:1px solid rgba(255,184,119,.35);}
+  .phil-iri-pill.frustration{background:rgba(234,93,93,0.16);color:var(--red);border:1px solid rgba(234,93,93,.35);}
+
   .grade-row{display:flex;justify-content:center;margin-bottom:16px;}
   .grade-pill{
     padding:9px 20px;border-radius:99px;
@@ -336,9 +347,11 @@ $studentMode = current_student() !== null;
         </div>
       </div>
 
+      <div class="wpm-formula-box" id="wpmFormulaBox"></div>
+
       <div class="accuracy-wrap" id="accuracyWrap">
         <div class="accuracy-head">
-          <span>Voice Accuracy</span>
+          <span>Voice Accuracy <span class="phil-iri-pill" id="philIriPill" style="margin-left:6px;"></span></span>
           <strong id="accuracyValue">100%</strong>
         </div>
         <div class="accuracy-track"><div class="accuracy-fill" id="accuracyFill"></div></div>
@@ -467,11 +480,38 @@ $studentMode = current_student() !== null;
   document.getElementById('statTime').textContent = m + ':' + String(s).padStart(2, '0');
   document.getElementById('statWords').textContent = results.totalWords;
 
+  const totalSec = Math.max(0, Number(results.seconds || 0));
+  const totalWordsRead = Math.max(0, Number(results.totalWords || 0));
+  const formulaBox = document.getElementById('wpmFormulaBox');
+  if (formulaBox) {
+    if (totalSec > 0) {
+      const rawWpm = ((totalWordsRead / totalSec) * 60).toFixed(1).replace(/\.0$/, '');
+      formulaBox.innerHTML = `<span class="wpm-formula-label">WPM Calculation (Words ÷ Seconds × 60)</span>` +
+        `<strong>${totalWordsRead}</strong> words ÷ <strong>${totalSec}</strong> sec × 60 = <strong>${rawWpm}</strong> → <strong>${results.wpm} WPM</strong>`;
+    } else {
+      formulaBox.innerHTML = `<span class="wpm-formula-label">WPM Calculation (Words ÷ Seconds × 60)</span>` +
+        `<strong>${totalWordsRead}</strong> words ÷ <strong>0</strong> sec → <strong>${results.wpm} WPM</strong>`;
+    }
+  }
+
   const accuracyWrap = document.getElementById('accuracyWrap');
   const trickyBox = document.getElementById('trickyBox');
   if (results.everUsedManual){
     const accuracy = typeof results.accuracy === 'number' ? results.accuracy : 100;
     document.getElementById('accuracyValue').textContent = accuracy + '%';
+    const philIriPill = document.getElementById('philIriPill');
+    if (philIriPill) {
+      if (accuracy >= 97) {
+        philIriPill.className = 'phil-iri-pill independent';
+        philIriPill.textContent = 'Independent (97–100%)';
+      } else if (accuracy >= 90) {
+        philIriPill.className = 'phil-iri-pill instructional';
+        philIriPill.textContent = 'Instructional (90–96%)';
+      } else {
+        philIriPill.className = 'phil-iri-pill frustration';
+        philIriPill.textContent = 'Frustration (≤ 89%)';
+      }
+    }
     requestAnimationFrame(() => {
       document.getElementById('accuracyFill').style.width = accuracy + '%';
     });

@@ -434,7 +434,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $studentStatement->execute([$teacherId]);
         $studentRows = $studentStatement->fetchAll();
         $sessionStatement = $pdo->prepare(
-            'SELECT rs.id, rs.student_id AS studentId, rs.book, rs.wpm, rs.accuracy, rs.tricky_words, UNIX_TIMESTAMP(rs.created_at) * 1000 AS ts,
+            'SELECT rs.id, rs.student_id AS studentId, rs.book, rs.wpm, rs.accuracy, rs.duration_seconds, rs.reading_details, rs.tricky_words, UNIX_TIMESTAMP(rs.created_at) * 1000 AS ts,
                     e.overall_progress_status AS ai_status, e.fluency_rating AS ai_fluency, e.comprehension_rating AS ai_comprehension_rating,
                     e.progress_narrative AS ai_narrative, e.phonics_insight AS ai_phonics, e.comprehension_insight AS ai_comprehension_insight,
                     e.struggles_json AS ai_struggles_json, e.actionable_next_step AS ai_next_step
@@ -466,6 +466,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
             $session['studentId'] = (int) $session['studentId'];
             $session['wpm'] = (int) $session['wpm'];
             $session['accuracy'] = (int) $session['accuracy'];
+            $session['duration_seconds'] = (int) ($session['duration_seconds'] ?? 0);
+            $decodedDetails = json_decode((string) ($session['reading_details'] ?? ''), true);
+            $session['words_read'] = is_array($decodedDetails) ? (int) ($decodedDetails['totalWords'] ?? 0) : 0;
+            unset($session['reading_details']);
             $session['ts'] = (int) $session['ts'];
             $session['ai_struggles'] = json_decode((string) ($session['ai_struggles_json'] ?? ''), true) ?: [];
             unset($session['ai_struggles_json']);

@@ -199,6 +199,14 @@
   .bar-chart-track{flex-grow:1;height:10px;background:var(--bg);border-radius:6px;overflow:hidden;}
   .bar-chart-fill{height:100%;border-radius:6px;}
   .bar-chart-value{width:36px;flex-shrink:0;text-align:right;font-size:12px;font-weight:800;color:var(--ink);}
+  .phil-iri-legend{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding:7px 10px;border-radius:10px;background:var(--bg);font-size:11px;font-weight:700;color:var(--muted);}
+  .phil-iri-legend-item{display:inline-flex;align-items:center;gap:5px;}
+  .phil-iri-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+  .phil-iri-badge{display:inline-flex;align-items:center;font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap;flex-shrink:0;}
+  .phil-iri-badge.independent{background:var(--green-light);color:var(--green-dark);}
+  .phil-iri-badge.instructional{background:var(--orange-light);color:var(--orange);}
+  .phil-iri-badge.frustration{background:var(--red-light);color:var(--red);}
+  .wpm-calc-sub{display:block;font-size:10px;font-weight:700;color:var(--muted);margin-top:2px;white-space:nowrap;}
 
   /* ---------- Leaderboard row ---------- */
   .lists-row{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;}
@@ -476,6 +484,11 @@
           </div>
           <div class="panel-sub" id="accChartSub"></div>
         </div>
+        <div class="phil-iri-legend" aria-label="Phil-IRI reading level thresholds">
+          <span class="phil-iri-legend-item"><span class="phil-iri-dot" style="background:var(--green-dark);"></span>Independent (97–100%)</span>
+          <span class="phil-iri-legend-item"><span class="phil-iri-dot" style="background:var(--orange);"></span>Instructional (90–96%)</span>
+          <span class="phil-iri-legend-item"><span class="phil-iri-dot" style="background:var(--red);"></span>Frustration (≤ 89%)</span>
+        </div>
         <div id="accChartWrap"></div>
       </div>
     </div>
@@ -614,8 +627,14 @@
       window.__toastTimer = setTimeout(()=>t.classList.remove('show'), 2800);
     }
     function avg(arr, key){ return arr.length ? arr.reduce((a,x)=>a+x[key],0)/arr.length : 0; }
-    function accClass(a){ if(a>=90) return 'good'; if(a>=80) return 'mid'; return 'low'; }
-    const classColor = {good:'var(--green-dark)', mid:'var(--orange)', low:'var(--red)'};
+    function philIriLevel(a){
+      const acc = Number(a || 0);
+      if (acc >= 97) return { key: 'independent', label: 'Independent', range: '97–100%', color: 'var(--green-dark)' };
+      if (acc >= 90) return { key: 'instructional', label: 'Instructional', range: '90–96%', color: 'var(--orange)' };
+      return { key: 'frustration', label: 'Frustration', range: '≤ 89%', color: 'var(--red)' };
+    }
+    function accClass(a){ return philIriLevel(a).key; }
+    const classColor = {independent:'var(--green-dark)', instructional:'var(--orange)', frustration:'var(--red)'};
 
     // ============================================================
     // Section dropdown
@@ -668,9 +687,14 @@
         const trendPct = activeRange==='all'
           ? null
           : (prevWpm>0 && current.length) ? Math.round(((wpm-prevWpm)/prevWpm)*100) : (current.length? 100 : 0);
-        const status = (current.length===0) ? 'unknown' : (accuracy < 82 ? 'support' : 'ontrack');
+        const status = (current.length===0) ? 'unknown' : (accuracy < 90 ? 'support' : 'ontrack');
+        const philIri = current.length ? philIriLevel(accuracy) : null;
+        const timedSessions = current.filter(s => s.words_read > 0 && s.duration_seconds > 0);
+        const totalWordsRead = timedSessions.reduce((sum, s) => sum + s.words_read, 0);
+        const totalDurationSec = timedSessions.reduce((sum, s) => sum + s.duration_seconds, 0);
         return {
-          student, sessionsCount: current.length, wpm, accuracy, trendPct, status,
+          student, sessionsCount: current.length, wpm, accuracy, trendPct, status, philIri,
+          totalWordsRead, totalDurationSec,
           recommendations: recommendReading(student, current.length ? current : studentSessions)
         };
       });
@@ -882,16 +906,20 @@
         return;
       }
 
-      document.getElementById('accChartWrap').innerHTML = withData.map(s=>`
+      document.getElementById('accChartWrap').innerHTML = withData.map(s=>{
+        const level = s.philIri || philIriLevel(s.accuracy);
+        return `
         <div class="bar-chart-row">
           <div class="bar-chart-avatar" style="background:${s.student.color}">${initials(s.student.name)}</div>
           <div class="bar-chart-name" title="${escapeHtml(s.student.name)}">${escapeHtml(s.student.name)}</div>
           <div class="bar-chart-track">
-            <div class="bar-chart-fill" style="width:${s.accuracy}%; background:${classColor[accClass(s.accuracy)]};"></div>
+            <div class="bar-chart-fill" style="width:${s.accuracy}%; background:${level.color};"></div>
           </div>
           <div class="bar-chart-value">${s.accuracy}%</div>
+          <span class="phil-iri-badge ${level.key}" title="Phil-IRI: ${level.label} (${level.range})">${level.label}</span>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     // ============================================================
@@ -977,8 +1005,13 @@
             </div>
           </td>
           <td class="num">${s.sessionsCount}</td>
-          <td class="num">${s.sessionsCount ? s.wpm : '—'}</td>
-          <td class="num hide-sm">${s.sessionsCount ? s.accuracy+'%' : '—'}</td>
+          <td class="num" title="${s.totalWordsRead > 0 && s.totalDurationSec > 0 ? `Reading Speed = ${s.totalWordsRead} words ÷ ${s.totalDurationSec} sec × 60 = ${Math.round((s.totalWordsRead / s.totalDurationSec) * 60)} WPM` : 'Reading Speed = Words Read ÷ Reading Time (sec) × 60'}">
+            ${s.sessionsCount ? s.wpm : '—'}
+            ${s.sessionsCount && s.totalWordsRead > 0 && s.totalDurationSec > 0 ? `<span class="wpm-calc-sub">${s.totalWordsRead}w ÷ ${s.totalDurationSec}s × 60</span>` : ''}
+          </td>
+          <td class="num hide-sm">
+            ${s.sessionsCount ? `<div>${s.accuracy}%</div><span class="phil-iri-badge ${(s.philIri || philIriLevel(s.accuracy)).key}" style="margin-top:3px;">${(s.philIri || philIriLevel(s.accuracy)).label}</span>` : '—'}
+          </td>
           <td class="num">
             ${s.sessionsCount ? (s.trendPct===null?'—':`<span class="trend-pill ${s.trendPct>0?'up':(s.trendPct<0?'down':'flat')}">${s.trendPct>0?'▲':(s.trendPct<0?'▼':'—')} ${Math.abs(s.trendPct)}%</span>`) : '—'}
           </td>
@@ -1062,14 +1095,20 @@
     // ============================================================
     document.getElementById('exportBtn').addEventListener('click', ()=>{
       const stats = sortedStats(computeStudentStats());
-      const rows = [['Student','Section','Sessions','Avg WPM','Avg Accuracy (%)','Trend (%)','Status','AI Progress Status','AI Narrative','AI Recommended Action','AI Recommended Reading']];
+      const rows = [['Student','Section','Sessions','Avg WPM','WPM Formula (Words / Sec * 60)','Avg Accuracy (%)','Phil-IRI Reading Level','Trend (%)','Status','AI Progress Status','AI Narrative','AI Recommended Action','AI Recommended Reading']];
       stats.forEach(s=>{
+        const level = s.sessionsCount ? (s.philIri || philIriLevel(s.accuracy)) : null;
+        const wpmFormula = (s.sessionsCount && s.totalWordsRead > 0 && s.totalDurationSec > 0)
+          ? `${s.totalWordsRead} words / ${s.totalDurationSec} sec * 60 = ${Math.round((s.totalWordsRead / s.totalDurationSec) * 60)} WPM`
+          : '';
         rows.push([
           s.student.name,
           s.student.section || '',
           s.sessionsCount,
           s.sessionsCount ? s.wpm : '',
+          wpmFormula,
           s.sessionsCount ? s.accuracy : '',
+          level ? `${level.label} (${level.range})` : '',
           s.sessionsCount && s.trendPct!==null ? s.trendPct : '',
           s.sessionsCount ? (s.status==='support'?'Needs Support':'On Track') : 'No Sessions',
           s.student.ai_progress_status ? s.student.ai_progress_status.replace(/_/g, ' ') : (s.sessionsCount ? 'Evaluating' : 'No Data'),
@@ -1146,7 +1185,7 @@
         ai_next_step: student.ai_next_step || ''
       }));
 
-      sessions = result.sessions.map(session=>({...session, id:Number(session.id), studentId:Number(session.studentId), ts:Number(session.ts), wpm:Number(session.wpm), accuracy:Number(session.accuracy)}));
+      sessions = result.sessions.map(session=>({...session, id:Number(session.id), studentId:Number(session.studentId), ts:Number(session.ts), wpm:Number(session.wpm), accuracy:Number(session.accuracy), duration_seconds:Number(session.duration_seconds || 0), words_read:Number(session.words_read || 0)}));
       recommendationResources = result.recommendation_resources;
       // Include empty sections, matching the Sections page.
       extraSectionNames = Array.isArray(result.sections)
