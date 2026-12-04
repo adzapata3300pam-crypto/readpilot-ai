@@ -124,6 +124,34 @@ $student = current_student();
     }
   }
 
+  function buildResourceCard(resource) {
+    const card = document.createElement('article');
+    card.className = 'reading-card';
+    const icon = document.createElement('div');
+    icon.className = 'book-icon';
+    icon.innerHTML = '<i class="bx bx-book-open" aria-hidden="true"></i>';
+    const title = document.createElement('h2');
+    title.textContent = resource.title;
+    const meta = document.createElement('div');
+    meta.className = 'book-meta';
+    meta.textContent = [resource.author, resource.tier_label || resource.level, resource.genre].filter(Boolean).join(' · ');
+    const description = document.createElement('p');
+    description.textContent = resource.description || 'A reading assigned to you.';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Start reading';
+    button.addEventListener('click', () => startReading(resource, button));
+    if (resource.is_recommended) {
+      const badge = document.createElement('div');
+      badge.className = 'rec-badge';
+      badge.textContent = 'AI Recommended for Your Level';
+      card.append(icon, badge, title, meta, description, button);
+    } else {
+      card.append(icon, title, meta, description, button);
+    }
+    return card;
+  }
+
   function renderResources(resources) {
     readingGrid.replaceChildren();
     if (!resources.length) {
@@ -132,32 +160,26 @@ $student = current_student();
     }
     studentMessage.hidden = true;
 
-    resources.forEach((resource) => {
-      const card = document.createElement('article');
-      card.className = 'reading-card';
-      const icon = document.createElement('div');
-      icon.className = 'book-icon';
-      icon.innerHTML = '<i class="bx bx-book-open" aria-hidden="true"></i>';
-      const title = document.createElement('h2');
-      title.textContent = resource.title;
-      const meta = document.createElement('div');
-      meta.className = 'book-meta';
-      meta.textContent = [resource.author, resource.tier_label || resource.level, resource.genre].filter(Boolean).join(' · ');
-      const description = document.createElement('p');
-      description.textContent = resource.description || 'A reading assigned to you.';
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = 'Start reading';
-      button.addEventListener('click', () => startReading(resource, button));
-      if (resource.is_recommended) {
-        const badge = document.createElement('div');
-        badge.className = 'rec-badge';
-        badge.textContent = 'Recommended for your level';
-        card.append(icon, badge, title, meta, description, button);
-      } else {
-        card.append(icon, title, meta, description, button);
+    const recommended = resources.find((r) => Boolean(r.is_recommended));
+    const others = resources.filter((r) => !recommended || r.id !== recommended.id);
+
+    if (recommended) {
+      const recHeading = document.createElement('h2');
+      recHeading.style.cssText = 'grid-column:1/-1;margin:0 0 2px;font-size:15px;font-weight:800;color:#3f7d4a;';
+      recHeading.textContent = 'Recommended Reading';
+      readingGrid.appendChild(recHeading);
+      readingGrid.appendChild(buildResourceCard(recommended));
+
+      if (others.length) {
+        const otherHeading = document.createElement('h2');
+        otherHeading.style.cssText = 'grid-column:1/-1;margin:14px 0 2px;font-size:15px;font-weight:800;color:#5a6c61;';
+        otherHeading.textContent = 'Other Assigned Readings';
+        readingGrid.appendChild(otherHeading);
       }
-      readingGrid.appendChild(card);
+    }
+
+    others.forEach((resource) => {
+      readingGrid.appendChild(buildResourceCard(resource));
     });
   }
 

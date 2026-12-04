@@ -203,13 +203,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $statement->execute([$studentId, $teacherId]);
     $resources = $statement->fetchAll();
 
+    $aiRecStmt = $pdo->prepare(
+        'SELECT recommended_resource_id
+         FROM recommendations
+         WHERE student_id = ? AND teacher_id = ?
+           AND recommended_resource_id IS NOT NULL
+           AND status IN (\'approved\', \'applied\')
+         ORDER BY COALESCE(applied_at, approved_at, created_at) DESC, id DESC
+         LIMIT 1'
+    );
+    $aiRecStmt->execute([$studentId, $teacherId]);
+    $aiRecommendedId = (int) ($aiRecStmt->fetchColumn() ?: 0);
+
+    $assignedRecommended = false;
     foreach ($resources as &$resource) {
         $resource['id'] = (int) $resource['id'];
         $resource['words'] = (int) $resource['words'];
         $resTier = classify_resource_tier((string) ($resource['lexile'] ?? ''), (string) ($resource['level'] ?? ''));
         $resource['tier'] = $resTier['tier'];
         $resource['tier_label'] = $resTier['label'];
-        $resource['is_recommended'] = ($resTier['tier'] === $proficiency['tier']);
+        if ($aiRecommendedId > 0) {
+            $resource['is_recommended'] = ($resource['id'] === $aiRecommendedId);
+        } elseif (!$assignedRecommended && $resTier['tier'] === $proficiency['tier']) {
+            $resource['is_recommended'] = true;
+            $assignedRecommended = true;
+        } else {
+            $resource['is_recommended'] = false;
+        }
     }
     unset($resource);
 
