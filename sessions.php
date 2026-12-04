@@ -589,14 +589,17 @@
     // ============================================================
     // Helpers
     // ============================================================
+    function esc(str){
+      return String(str||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
     function fmtDate(ts){
       const d = new Date(ts);
       return d.toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) +
              ' • ' + d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
     }
     function accClass(a){
-      if(a>=90) return 'good';
-      if(a>=80) return 'mid';
+      if(a>=97) return 'good';
+      if(a>=90) return 'mid';
       return 'low';
     }
     function isToday(ts){
@@ -692,12 +695,9 @@
       }
 
       const shown = full.slice(0, visibleCount);
-      function esc(str){
-        return String(str||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      }
 
       wrap.innerHTML = shown.map(s=>{
-        const student = studentById(s.studentId);
+        const student = studentById(s.studentId) || { name: 'Student', color: '#6fbf5a', section: '' };
         const aiBadge = s.ai_status ? `<span class="ai-status-pill ${s.ai_status}">${s.ai_status.replace(/_/g, ' ')}</span>` : '';
         const quizBadge = (s.quiz_score !== null && s.quiz_total) ? `<span class="s-quiz-pill"><i class='bx bx-brain'></i> Quiz: ${s.quiz_score}/${s.quiz_total}</span>` : '';
         return `
@@ -753,7 +753,7 @@
     function openDetail(id){
       const s = sessions.find(x=>x.id===id);
       if(!s) return;
-      const student = studentById(s.studentId);
+      const student = studentById(s.studentId) || { name: 'Student', color: '#6fbf5a', section: '' };
       const modal = document.getElementById('detailModal');
 
       const quizCol = (s.quiz_score !== null && s.quiz_total)
@@ -786,7 +786,7 @@
           <div class="m-stat"><div class="v">${s.wpm}</div><div class="l">WPM</div></div>
           <div class="m-stat"><div class="v">${s.accuracy}%</div><div class="l">Accuracy</div></div>
           ${quizCol}
-          <div class="m-stat"><div class="v">${accClass(s.accuracy)==='good'?'Strong':accClass(s.accuracy)==='mid'?'Steady':'Needs Work'}</div><div class="l">Result</div></div>
+          <div class="m-stat"><div class="v">${accClass(s.accuracy)==='good'?'Independent':accClass(s.accuracy)==='mid'?'Instructional':'Frustration'}</div><div class="l">Phil-IRI Word</div></div>
         </div>
         ${aiDiagnostic}
         <div class="detail-line">
