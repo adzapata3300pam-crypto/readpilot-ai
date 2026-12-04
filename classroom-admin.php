@@ -276,7 +276,7 @@ require_teacher();
       const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
       if (
         saved &&
-        /^[A-HJ-NP-Z2-9]{6}$/.test(saved.code) &&
+        /^[A-Z0-9]{6}$/.test(saved.code) &&
         Number.isFinite(Number(saved.expiresAt)) &&
         Date.now() < Number(saved.expiresAt)
       ) {

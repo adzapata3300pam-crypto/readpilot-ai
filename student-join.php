@@ -9,7 +9,7 @@ if (current_student()) {
 }
 
 $classCode = strtoupper(trim((string) ($_GET['class'] ?? '')));
-if (!preg_match('/^[A-HJ-NP-Z2-9]{6}$/', $classCode)) {
+if (!preg_match('/^[A-Z0-9]{6}$/', $classCode)) {
     $classCode = '';
 }
 ?>
@@ -287,10 +287,10 @@ if (!preg_match('/^[A-HJ-NP-Z2-9]{6}$/', $classCode)) {
 
   classCodeInput.addEventListener('input', () => {
     const typed = classCodeInput.value.toUpperCase().replace(/[\s-]/g, '');
-    const normalized = typed.replace(/[^A-HJ-NP-Z2-9]/g, '').slice(0, 6);
+    const normalized = typed.replace(/[^A-Z0-9]/g, '').slice(0, 6);
     classCodeInput.value = normalized;
     paintBoxes('codeCells', normalized, false);
-    say(codeMessage, /[IO01]/.test(typed) ? 'Class codes never use O, I, 0, or 1. Look at your code again.' : '', /[IO01]/.test(typed));
+    say(codeMessage, '', false);
     loadRoster();
   });
 

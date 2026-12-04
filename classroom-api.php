@@ -205,7 +205,7 @@ try {
             classroom_response(['error' => 'Section not found.'], 404);
         }
 
-        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
         $code = '';
         for ($i = 0; $i < 6; $i++) {
             $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];

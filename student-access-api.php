@@ -15,7 +15,7 @@ function student_access_response(array $data, int $status = 200): never
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['view'] ?? '') === 'roster') {
         $classCode = strtoupper(trim((string) ($_GET['class_code'] ?? '')));
-        if (!preg_match('/^[A-HJ-NP-Z2-9]{6}$/', $classCode)) {
+        if (!preg_match('/^[A-Z0-9]{6}$/', $classCode)) {
             student_access_response(['error' => 'Enter the six-character class code.'], 422);
         }
 
@@ -81,7 +81,7 @@ if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
 $classCode = strtoupper(trim((string) ($_POST['class_code'] ?? '')));
 $studentId = filter_var($_POST['student_id'] ?? null, FILTER_VALIDATE_INT);
 $pin = trim((string) ($_POST['pin'] ?? ''));
-if (!preg_match('/^[A-HJ-NP-Z2-9]{6}$/', $classCode)
+if (!preg_match('/^[A-Z0-9]{6}$/', $classCode)
     || !$studentId
     || $studentId < 1
     || !preg_match('/^\d{6}$/', $pin)
