@@ -1580,7 +1580,9 @@ $studentMode = current_student() !== null;
         return;
       }
       recognition.lang = speechLanguageEl.value;
-      recognition.continuous = true;
+      // continuous=false with fast restart makes Web Speech API emit single isolated words
+      // immediately instead of buffering and waiting for continuous multi-word phrases.
+      recognition.continuous = false;
       recognition.interimResults = true;
       recognition.maxAlternatives = 3;
       interimMatchedPerResult.clear();
@@ -1639,7 +1641,7 @@ $studentMode = current_student() !== null;
               }
               stopListening({ keepButtonUi: listeningSilentFallback });
             }
-          }, 50);
+          }, 20);
         }
       };
 
@@ -1731,7 +1733,10 @@ $studentMode = current_student() !== null;
         if (!altWordsList.length) continue;
 
         const primaryWords = altWordsList[0];
-        const alreadyMatched = interimMatchedPerResult.get(i) || 0;
+        let alreadyMatched = interimMatchedPerResult.get(i) || 0;
+        if (alreadyMatched > primaryWords.length){
+          alreadyMatched = 0;
+        }
         everUsedManual = true;
 
         if (!result.isFinal){
@@ -1744,16 +1749,24 @@ $studentMode = current_student() !== null;
             if (!targetEl) break;
             const res = matchSpokenAt(altWordsList, idx, targetEl.textContent);
             if (!res.matched){
-              // Allow self-correction within the same utterance (e.g. "uh bright" or "bite bright")
-              if (idx + 1 < primaryWords.length){
-                const nextRes = matchSpokenAt(altWordsList, idx + 1, targetEl.textContent);
-                if (nextRes.matched){
-                  recordWordMistake(primaryWords[idx], targetEl);
-                  advanceMatchedWord(targetEl);
-                  idx += 1 + nextRes.consumed;
-                  matchedCount = idx;
-                  continue;
+              // Scan forward in the current utterance so if the right word was heard
+              // after a filler/false start, we always progress.
+              let foundLaterIdx = -1;
+              let foundConsumed = 0;
+              for (let k = idx + 1; k < primaryWords.length; k++){
+                const laterRes = matchSpokenAt(altWordsList, k, targetEl.textContent);
+                if (laterRes.matched){
+                  foundLaterIdx = k;
+                  foundConsumed = laterRes.consumed;
+                  break;
                 }
+              }
+              if (foundLaterIdx !== -1){
+                recordWordMistake(primaryWords[idx], targetEl);
+                advanceMatchedWord(targetEl);
+                idx = foundLaterIdx + foundConsumed;
+                matchedCount = idx;
+                continue;
               }
               unmatchedWord = primaryWords[idx];
               unmatchedIdx = idx;
@@ -1804,7 +1817,6 @@ $studentMode = current_student() !== null;
             if (alreadySettledKey !== idx + ':' + spokenWord){
               recordWordMistake(spokenWord, targetEl);
             }
-            // Scan ahead in case the student self-corrected in the same utterance
             idx += 1;
             continue;
           }
