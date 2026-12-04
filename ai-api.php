@@ -25,7 +25,6 @@ function get_gemini_api_key(): string
     }
     $secretsPaths = [
         dirname(__DIR__, 2) . '/readpilot-secrets.php',
-        'C:/xampp/readpilot-secrets.php'
     ];
     foreach ($secretsPaths as $path) {
         if (is_file($path)) {

@@ -232,7 +232,7 @@ try {
             'ok' => true,
             'classroom_id' => $classroomId,
             'code' => $code,
-            'join_url' => 'student-join.php?class=' . rawurlencode($code),
+            'join_url' => (APP_URL !== '' ? APP_URL . '/' : '') . 'student-join.php?class=' . rawurlencode($code),
             'expires_in_hours' => 8,
         ]);
     }

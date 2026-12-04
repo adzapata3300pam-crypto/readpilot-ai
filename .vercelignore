@@ -1,0 +1,12 @@
+*.php
+*.sql
+*.md
+Dockerfile
+.dockerignore
+.gitignore
+composer.json
+composer.lock
+php.ini
+certs/
+uploads/
+vendor/

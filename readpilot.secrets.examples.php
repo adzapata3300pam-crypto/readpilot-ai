@@ -1,6 +1,6 @@
 <?php
-// Example only. Put the real values in C:\xampp\readpilot-secrets.php, outside htdocs.
-// This placeholder file may stay in the project; never commit the real secrets file.
+// Example only. Configure these values as environment variables in your hosting provider (e.g., Render).
+// This placeholder file may stay in the project; never commit a real secrets file.
 return [
     'SUPABASE_S3_ENDPOINT' => '',
     'SUPABASE_S3_REGION' => '',
