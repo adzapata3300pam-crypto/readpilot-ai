@@ -1392,7 +1392,7 @@ $studentMode = current_student() !== null;
       return (w || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9']/g, '');
     }
     const HOMOPHONE_GROUPS = [
-      ['to', 'too', 'two', '2'],
+      ['to', 'too', 'two', '2', 'tu', 't'],
       ['for', 'four', '4', 'fore'],
       ['one', 'won', '1'],
       ['ate', 'eight', '8'],
@@ -1409,12 +1409,12 @@ $studentMode = current_student() !== null;
       ['eye', 'i'],
       ['oh', 'o'],
       ['why', 'y'],
-      ['a', 'uh', 'eh'],
-      ['the', 'thee', 'da', 'de', 'duh'],
+      ['a', 'uh', 'eh', 'ah', 'hey'],
+      ['the', 'thee', 'da', 'de', 'duh', 'they'],
       ['in', 'inn', 'en', 'n', 'an'],
       ['on', 'awn', 'own'],
       ['of', 'off', 'ov', 'uh'],
-      ['is', 'iz', 'his'],
+      ['is', 'iz', 'his', 's', 'z', 'yes', 'as'],
       ['it', 'eat', 'et'],
       ['at', 'add', 'et', 'hat'],
       ['up', 'app', 'op'],
@@ -1743,6 +1743,26 @@ $studentMode = current_student() !== null;
       if (autoPlaying) scheduleAutoAdvance();
     }
 
+    const FUNCTION_WORDS = new Set([
+      'a','an','the','to','in','on','at','of','or','is','it','as','by',
+      'do','go','if','my','no','so','up','us','we','he','me','be'
+    ]);
+
+    function tryAdvanceSwallowedFunctionWord(altWordsList, idx){
+      const words = sentenceWrap.querySelectorAll('.word');
+      const targetEl = words[wordIndex];
+      const nextTargetEl = words[wordIndex + 1];
+      if (!targetEl || !nextTargetEl) return { matched: false, consumed: 0 };
+      const curNorm = normalizeWord(targetEl.textContent);
+      const nextNorm = normalizeWord(nextTargetEl.textContent);
+      if (!FUNCTION_WORDS.has(curNorm) || nextNorm.length < 3) return { matched: false, consumed: 0 };
+      const nextRes = matchSpokenAt(altWordsList, idx, nextTargetEl.textContent);
+      if (!nextRes.matched) return { matched: false, consumed: 0 };
+      advanceMatchedWord(targetEl);
+      advanceMatchedWord(nextTargetEl);
+      return { matched: true, consumed: nextRes.consumed };
+    }
+
     function handleRecognitionResult(event){
       clearTimeout(interimSettleTimer);
       interimSettleTimer = null;
@@ -1773,6 +1793,12 @@ $studentMode = current_student() !== null;
             if (!targetEl) break;
             const res = matchSpokenAt(altWordsList, idx, targetEl.textContent);
             if (!res.matched){
+              const fnRes = tryAdvanceSwallowedFunctionWord(altWordsList, idx);
+              if (fnRes.matched){
+                idx += fnRes.consumed;
+                matchedCount = idx;
+                continue;
+              }
               // Scan forward in the current utterance so if the right word was heard
               // after a filler/false start, we always progress.
               let foundLaterIdx = -1;
@@ -1838,6 +1864,11 @@ $studentMode = current_student() !== null;
           const res = matchSpokenAt(altWordsList, idx, targetEl.textContent);
 
           if (!res.matched){
+            const fnRes = tryAdvanceSwallowedFunctionWord(altWordsList, idx);
+            if (fnRes.matched){
+              idx += fnRes.consumed;
+              continue;
+            }
             if (alreadySettledKey !== idx + ':' + spokenWord){
               recordWordMistake(spokenWord, targetEl);
             }
