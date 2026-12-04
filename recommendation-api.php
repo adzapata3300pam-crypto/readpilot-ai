@@ -56,10 +56,12 @@ try {
 
         $statement = $pdo->prepare(
             'SELECT r.id, r.student_id AS studentId, s.name AS studentName, s.color, sec.name AS sectionName, r.source, r.status,
-                    r.related_book AS relatedBook, r.skill_focus AS skillFocus, r.practice_notes AS practiceNotes,
+                    r.related_book AS relatedBook, r.recommended_resource_id AS recommendedResourceId, res.title AS recommendedResourceTitle,
+                    r.skill_focus AS skillFocus, r.practice_notes AS practiceNotes,
                     r.created_at AS createdAt, r.approved_at AS approvedAt, r.applied_at AS appliedAt
              FROM recommendations r INNER JOIN students s ON s.id = r.student_id
              INNER JOIN sections sec ON sec.id = s.section_id
+             LEFT JOIN resources res ON res.id = r.recommended_resource_id
              WHERE r.teacher_id = ? ORDER BY r.created_at DESC'
         );
         $statement->execute([$teacherId]);
@@ -123,10 +125,21 @@ try {
 
     if (in_array($action, ['approve', 'apply', 'dismiss'], true)) {
         $id = (int) ($_POST['id'] ?? 0);
+        $recLookup = $pdo->prepare('SELECT student_id, recommended_resource_id FROM recommendations WHERE id = ? AND teacher_id = ? LIMIT 1');
+        $recLookup->execute([$id, $teacherId]);
+        $recRow = $recLookup->fetch();
+        if (!$recRow) recommendation_response(['error' => 'Recommendation not found'], 404);
+
         $status = $action === 'approve' ? 'approved' : ($action === 'apply' ? 'applied' : 'dismissed');
         $statement = $pdo->prepare("UPDATE recommendations SET status = ?, approved_at = CASE WHEN ? IN ('approved', 'applied') THEN COALESCE(approved_at, NOW()) ELSE approved_at END, applied_at = CASE WHEN ? = 'applied' THEN NOW() ELSE applied_at END WHERE id = ? AND teacher_id = ?");
         $statement->execute([$status, $status, $status, $id, $teacherId]);
-        if ($statement->rowCount() !== 1) recommendation_response(['error' => 'Recommendation not found'], 404);
+
+        if ($action === 'approve' && !empty($recRow['recommended_resource_id'])) {
+            $assignStmt = $pdo->prepare(
+                'INSERT IGNORE INTO resource_assignments (teacher_id, resource_id, student_id) VALUES (?, ?, ?)'
+            );
+            $assignStmt->execute([$teacherId, (int) $recRow['recommended_resource_id'], (int) $recRow['student_id']]);
+        }
         recommendation_response(['ok' => true]);
     }
 

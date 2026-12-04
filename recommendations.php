@@ -132,6 +132,30 @@
     .rec-actions{width:100%;}
     .rec-actions .btn-solid{flex:1;justify-content:center;}
   }
+
+  .student-rec-group{
+    background:var(--card);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden;
+  }
+  .student-rec-group.is-hidden, .rec-section-group.is-hidden, .rec-card.is-hidden{display:none !important;}
+  .student-rec-toggle{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:16px 20px;border:0;background:transparent;color:var(--ink);
+    cursor:pointer;text-align:left;font-family:inherit;
+  }
+  .student-rec-toggle:hover{background:rgba(111,191,90,0.06);}
+  .student-rec-summary{font-size:12.5px;font-weight:700;color:var(--muted);margin-top:2px;}
+  .student-rec-right{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .student-rec-chevron{font-size:20px;color:var(--muted);transition:transform .2s ease;}
+  .student-rec-group.open .student-rec-chevron{transform:rotate(180deg);}
+  .student-rec-items{display:none;padding:0 16px 16px;border-top:1px solid var(--border);}
+  .student-rec-group.open .student-rec-items{display:flex;flex-direction:column;gap:12px;padding-top:14px;}
+  .student-rec-items .rec-card{box-shadow:none;border:1px solid var(--border);margin:0;}
+  .rec-book-suggest{
+    display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:6px 10px;
+    border-radius:8px;background:var(--green-light);color:var(--green-dark);
+    font-size:12px;font-weight:800;
+  }
 </style>
 </head>
 <body>
@@ -359,6 +383,7 @@
     var activeSection = 'all';
     var activeSort = 'recent';
     var sectionFilterEl = document.getElementById('sectionFilter');
+    var expandedStudentIds = new Set();
 
     function escapeHtml(value){
       return String(value == null ? '' : value).replace(/[&<>"']/g, function(character){
@@ -411,15 +436,19 @@
         action = '<button class="btn-outline quiet" disabled><i class="bx bx-x-circle"></i>Removed</button>';
       }
 
+      var suggestBadge = rec.recommendedResourceTitle
+        ? '<div class="rec-book-suggest"><i class="bx bx-book-add"></i>Next reading to assign on approval: '+escapeHtml(rec.recommendedResourceTitle)+'</div>'
+        : '';
+
       return '<div class="rec-card" data-id="'+escapeHtml(rec.id)+'" data-source="'+escapeHtml(rec.source)+'" data-status="'+escapeHtml(rec.status)+'" data-section="'+escapeHtml(rec.sectionName || 'Unassigned')+'" data-name="'+escapeHtml(rec.studentName)+'">'
         + '<div class="rec-top">'
           + '<div class="rec-who"><div class="rec-avatar" style="background:'+escapeHtml(rec.color || '#6fbf5a')+'">'+initial+'</div>'
-          + '<div><div class="rec-name">'+escapeHtml(rec.studentName)+'</div><div class="rec-meta">'+meta+'</div></div></div>'
+          + '<div><div class="rec-name">'+escapeHtml(rec.relatedBook ? 'Session: ' + rec.relatedBook : rec.studentName)+'</div><div class="rec-meta">'+meta+'</div></div></div>'
           + '<span class="status-pill '+escapeHtml(rec.status)+'"><i class="bx '+st.icon+'"></i>'+st.label+'</span>'
         + '</div>'
         + ask
         + '<div class="rec-block"><div class="rec-label"><i class="bx bx-target-lock"></i>Needs help with</div>'
-          + '<div class="skill-focus"><i class="bx bx-bulb"></i><span>'+escapeHtml(rec.skillFocus)+'</span></div></div>'
+          + '<div class="skill-focus"><i class="bx bx-bulb"></i><span>'+escapeHtml(rec.skillFocus)+'</span></div>'+suggestBadge+'</div>'
         + '<div class="rec-block"><div class="rec-label"><i class="bx bx-list-check"></i>What to practice</div>'
           + '<ul class="practice-list">'+stepsHtml+'</ul></div>'
         + '<div class="rec-foot"><div></div><div class="rec-actions">'+action+'</div></div>'
@@ -474,7 +503,50 @@
         var group = document.createElement('section');
         group.className = 'rec-section-group';
         group.innerHTML = '<div class="rec-section-heading">'+escapeHtml(sectionName)+' <span class="count">'+list.length+' recommendation'+(list.length === 1 ? '' : 's')+'</span></div>';
-        list.forEach(function(rec){ group.insertAdjacentHTML('beforeend', renderCard(rec)); });
+
+        var byStudent = new Map();
+        list.forEach(function(rec){
+          var sid = String(rec.studentId || rec.studentName);
+          if(!byStudent.has(sid)) byStudent.set(sid, []);
+          byStudent.get(sid).push(rec);
+        });
+
+        byStudent.forEach(function(studentRecs, sid){
+          var sample = studentRecs[0];
+          var pendingCount = studentRecs.filter(function(r){ return r.status === 'pending'; }).length;
+          var isOpen = expandedStudentIds.has(sid);
+          var initial = escapeHtml((sample.studentName || '?').charAt(0).toUpperCase());
+          var summaryParts = [studentRecs.length + ' session' + (studentRecs.length === 1 ? '' : 's')];
+          if (pendingCount > 0) summaryParts.push(pendingCount + ' waiting for you');
+          var pillHtml = pendingCount > 0
+            ? '<span class="status-pill pending"><i class="bx bx-time-five"></i>'+pendingCount+' waiting</span>'
+            : '<span class="status-pill applied"><i class="bx bx-check-circle"></i>Reviewed</span>';
+
+          var studentBox = document.createElement('div');
+          studentBox.className = 'student-rec-group' + (isOpen ? ' open' : '');
+          studentBox.dataset.studentId = sid;
+          studentBox.innerHTML =
+            '<button type="button" class="student-rec-toggle" aria-expanded="'+(isOpen ? 'true' : 'false')+'">'
+              + '<div class="rec-who">'
+                + '<div class="rec-avatar" style="background:'+escapeHtml(sample.color || '#6fbf5a')+'">'+initial+'</div>'
+                + '<div><div class="rec-name">'+escapeHtml(sample.studentName)+'</div>'
+                + '<div class="student-rec-summary">'+escapeHtml(summaryParts.join(' · '))+' · Click to view</div></div>'
+              + '</div>'
+              + '<div class="student-rec-right">'+pillHtml+'<i class="bx bx-chevron-down student-rec-chevron"></i></div>'
+            + '</button>'
+            + '<div class="student-rec-items"></div>';
+
+          var itemsWrap = studentBox.querySelector('.student-rec-items');
+          studentRecs.forEach(function(rec){ itemsWrap.insertAdjacentHTML('beforeend', renderCard(rec)); });
+          studentBox.querySelector('.student-rec-toggle').addEventListener('click', function(){
+            var openNow = studentBox.classList.toggle('open');
+            this.setAttribute('aria-expanded', openNow ? 'true' : 'false');
+            if (openNow) expandedStudentIds.add(sid);
+            else expandedStudentIds.delete(sid);
+          });
+          group.appendChild(studentBox);
+        });
+
         recList.insertBefore(group, emptyState);
       });
       cards = Array.prototype.slice.call(recList.querySelectorAll('.rec-card'));
@@ -507,6 +579,9 @@
         var match = statusOk && sectionOk;
         card.classList.toggle('is-hidden', !match);
         if (match) visible++;
+      });
+      recList.querySelectorAll('.student-rec-group').forEach(function(studentBox){
+        studentBox.classList.toggle('is-hidden', !studentBox.querySelector('.rec-card:not(.is-hidden)'));
       });
       recList.querySelectorAll('.rec-section-group').forEach(function(group){
         group.classList.toggle('is-hidden', !group.querySelector('.rec-card:not(.is-hidden)'));

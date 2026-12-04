@@ -294,6 +294,7 @@ CREATE TABLE IF NOT EXISTS recommendations (
   source ENUM('ai', 'specialist', 'manual') NOT NULL DEFAULT 'manual',
   status ENUM('pending', 'approved', 'applied', 'dismissed') NOT NULL DEFAULT 'pending',
   related_book VARCHAR(190) NOT NULL DEFAULT '',
+  recommended_resource_id INT UNSIGNED NULL,
   skill_focus VARCHAR(190) NOT NULL DEFAULT '',
   practice_notes TEXT NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

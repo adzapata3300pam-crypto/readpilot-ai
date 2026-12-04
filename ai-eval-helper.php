@@ -88,7 +88,7 @@ function classify_resource_tier(string $lexile, string $level = ''): array
     return ['tier' => 'advanced', 'label' => 'Advanced'];
 }
 
-function sync_adaptive_reading_material(PDO $pdo, int $teacherId, int $studentId, int $wpm, int $accuracy): ?array
+function find_adaptive_reading_material(PDO $pdo, int $teacherId, int $studentId, int $wpm, int $accuracy): ?array
 {
     $proficiency = compute_proficiency_tier($wpm, $accuracy);
     $targetTier = $proficiency['tier'];
@@ -130,14 +130,6 @@ function sync_adaptive_reading_material(PDO $pdo, int $teacherId, int $studentId
     }
 
     $chosen = $bestUnassigned ?: $bestMatch;
-    if ($chosen && empty($chosen['already_assigned'])) {
-        $ins = $pdo->prepare(
-            'INSERT IGNORE INTO resource_assignments (teacher_id, resource_id, student_id)
-             VALUES (?, ?, ?)'
-        );
-        $ins->execute([$teacherId, (int) $chosen['id'], $studentId]);
-    }
-
     return $chosen ? [
         'id' => (int) $chosen['id'],
         'title' => (string) $chosen['title'],
@@ -521,10 +513,12 @@ function evaluate_and_recommend_session(PDO $pdo, int $teacherId, int $sessionId
     }
 
     // Always generate a recommendation for the completed reading session
+    // (suggested reading material is NOT assigned until teacher clicks "Yes, assign this")
     $wpm = (int) ($session['wpm'] ?? 0);
     $accuracy = (int) ($session['accuracy'] ?? 0);
     $prof = compute_proficiency_tier($wpm, $accuracy);
-    $adaptiveAssigned = sync_adaptive_reading_material($pdo, $teacherId, $studentId, $wpm, $accuracy);
+    $adaptiveSuggested = find_adaptive_reading_material($pdo, $teacherId, $studentId, $wpm, $accuracy);
+    $recommendedResourceId = $adaptiveSuggested ? (int) $adaptiveSuggested['id'] : null;
 
     $skillFocus = '[' . $prof['label'] . '] ' . (!empty($evaluation['struggles_json'][0])
         ? (string) $evaluation['struggles_json'][0]
@@ -535,8 +529,8 @@ function evaluate_and_recommend_session(PDO $pdo, int $teacherId, int $sessionId
         (string) $evaluation['actionable_next_step'],
         (string) $evaluation['phonics_insight'],
     ];
-    if ($adaptiveAssigned) {
-        $notesLines[] = 'Adaptive next reading unlocked for student PIN portal: "' . $adaptiveAssigned['title'] . '" (' . $adaptiveAssigned['label'] . ').';
+    if ($adaptiveSuggested) {
+        $notesLines[] = 'Suggested next reading (pending teacher approval): "' . $adaptiveSuggested['title'] . '" (' . $adaptiveSuggested['label'] . ').';
     }
     $practiceNotes = implode("\n", array_filter($notesLines));
 
@@ -550,16 +544,16 @@ function evaluate_and_recommend_session(PDO $pdo, int $teacherId, int $sessionId
 
     if ($existingRecId) {
         $updRec = $pdo->prepare(
-            'UPDATE recommendations SET skill_focus = ?, practice_notes = ?, created_at = NOW()
+            'UPDATE recommendations SET recommended_resource_id = ?, skill_focus = ?, practice_notes = ?, created_at = NOW()
              WHERE id = ? AND teacher_id = ?'
         );
-        $updRec->execute([$skillFocus, $practiceNotes, (int) $existingRecId, $teacherId]);
+        $updRec->execute([$recommendedResourceId, $skillFocus, $practiceNotes, (int) $existingRecId, $teacherId]);
     } else {
         $recStmt = $pdo->prepare(
-            'INSERT INTO recommendations (teacher_id, student_id, source, status, related_book, skill_focus, practice_notes)
-             VALUES (?, ?, \'ai\', \'pending\', ?, ?, ?)'
+            'INSERT INTO recommendations (teacher_id, student_id, source, status, related_book, recommended_resource_id, skill_focus, practice_notes)
+             VALUES (?, ?, \'ai\', \'pending\', ?, ?, ?, ?)'
         );
-        $recStmt->execute([$teacherId, $studentId, $session['book'], $skillFocus, $practiceNotes]);
+        $recStmt->execute([$teacherId, $studentId, $session['book'], $recommendedResourceId, $skillFocus, $practiceNotes]);
     }
 
     return $evaluation;

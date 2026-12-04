@@ -124,7 +124,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $sessionsCount = (int) ($metrics['sessions_count'] ?? 0);
     if ($sessionsCount > 0) {
         $proficiency = compute_proficiency_tier((int) $metrics['wpm'], (int) $metrics['accuracy']);
-        sync_adaptive_reading_material($pdo, $teacherId, $studentId, (int) $metrics['wpm'], (int) $metrics['accuracy']);
     } else {
         $proficiency = [
             'tier' => 'beginner',
