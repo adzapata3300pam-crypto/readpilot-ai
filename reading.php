@@ -1058,12 +1058,14 @@ $studentMode = current_student() !== null;
    // ===================== START: paste this block =====================
 
     let savedSessionId = null;
+    const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
     let mediaRecorder = null;
     let audioChunks = [];
     let audioStream = null;
     let audioMimeType = 'audio/webm';
 
     async function startAudioRecording(){
+      if (IS_ANDROID && mode === 'manual') return; // Android blocks simultaneous getUserMedia + SpeechRecognition
       if (!session.studentId || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) return;
       if (mediaRecorder && mediaRecorder.state === 'recording') return;
       try {
@@ -1414,7 +1416,7 @@ $studentMode = current_student() !== null;
       autoPlaying = true;
       startAudioRecording();
       scheduleAutoAdvance();
-      if (manualModeSupported && !listening){
+      if (!IS_ANDROID && manualModeSupported && !listening){
         startListening({ silentFallback: true });
       }
     }
@@ -1702,6 +1704,13 @@ $studentMode = current_student() !== null;
               : 'Microphone access was blocked. Please allow it to listen.');
           }
           stopListening({ keepButtonUi: listeningSilentFallback });
+          return;
+        }
+        if (e.error === 'language-not-supported' && speechLanguageEl.value !== 'en-US'){
+          speechLanguageEl.value = 'en-US';
+          if (listening && recognition === activeRecognition){
+            startListening({ silentFallback: listeningSilentFallback });
+          }
           return;
         }
         if (e.error === 'network' || e.error === 'language-not-supported'){
