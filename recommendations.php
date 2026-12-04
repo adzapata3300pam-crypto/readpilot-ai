@@ -301,6 +301,21 @@
     </div>
   </main>
 
+  <!-- ================= MODAL: Confirm Dismiss ================= -->
+  <div class="overlay" id="dismissOverlay" role="alertdialog" aria-modal="true" aria-labelledby="dismissModalTitle">
+    <div class="modal" style="max-width:420px;">
+      <button class="modal-close" id="closeDismissModal" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      <div class="modal-head">
+        <h2 id="dismissModalTitle">Remove recommendation?</h2>
+        <div class="sub">You won’t see this suggestion again, and it won’t be assigned to the student.</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-outline" id="cancelDismissModal" type="button">Cancel</button>
+        <button class="btn-solid" id="confirmDismissModal" type="button" style="background:var(--red);"><i class='bx bx-trash'></i>Yes, remove</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= MODAL: Write My Own ================= -->
   <div class="overlay" id="recOverlay">
     <div class="modal">
@@ -613,19 +628,45 @@
     });
 
     // ---- Approve / Done / Dismiss actions ----
+    var dismissOverlay = document.getElementById('dismissOverlay');
+    var pendingDismiss = null;
+    function openDismissModal(card, btn){
+      pendingDismiss = { card: card, btn: btn };
+      if (dismissOverlay) dismissOverlay.classList.add('open');
+    }
+    function closeDismissModal(){
+      pendingDismiss = null;
+      if (dismissOverlay) dismissOverlay.classList.remove('open');
+    }
+    function runRecommendationAction(card, btn, action){
+      btn.disabled = true;
+      fetch('recommendation-api.php', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({action:action, id:card.dataset.id})})
+        .then(function(response){ return response.json().then(function(data){ return {ok:response.ok, data:data}; }); })
+        .then(function(result){ if(!result.ok) throw new Error(result.data.error || 'Something went wrong. Please try again.'); return loadRecommendations(); })
+        .then(function(){ showToast(action === 'approve' ? 'Done! It has been assigned to the student.' : action === 'apply' ? 'Marked as done.' : 'Recommendation removed.'); })
+        .catch(function(error){ btn.disabled = false; showToast(error.message); });
+    }
+    if (dismissOverlay) {
+      document.getElementById('closeDismissModal').addEventListener('click', closeDismissModal);
+      document.getElementById('cancelDismissModal').addEventListener('click', closeDismissModal);
+      dismissOverlay.addEventListener('click', function(e){ if (e.target === dismissOverlay) closeDismissModal(); });
+      document.getElementById('confirmDismissModal').addEventListener('click', function(){
+        if (!pendingDismiss) return;
+        var target = pendingDismiss;
+        closeDismissModal();
+        runRecommendationAction(target.card, target.btn, 'dismiss');
+      });
+    }
     function bindRecommendationActions(){
       recList.querySelectorAll('.js-approve, .js-apply, .js-dismiss').forEach(function(button){
         button.addEventListener('click', function(){
           var card = this.closest('.rec-card');
           var action = this.classList.contains('js-approve') ? 'approve' : this.classList.contains('js-apply') ? 'apply' : 'dismiss';
-          if(action === 'dismiss' && !confirm('Remove this recommendation? You will not see it again.')) return;
-          var btn = this;
-          btn.disabled = true;
-          fetch('recommendation-api.php', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({action:action, id:card.dataset.id})})
-            .then(function(response){ return response.json().then(function(data){ return {ok:response.ok, data:data}; }); })
-            .then(function(result){ if(!result.ok) throw new Error(result.data.error || 'Something went wrong. Please try again.'); return loadRecommendations(); })
-            .then(function(){ showToast(action === 'approve' ? 'Done! It has been assigned to the student.' : action === 'apply' ? 'Marked as done.' : 'Recommendation removed.'); })
-            .catch(function(error){ btn.disabled = false; showToast(error.message); });
+          if(action === 'dismiss'){
+            openDismissModal(card, this);
+            return;
+          }
+          runRecommendationAction(card, this, action);
         });
       });
     }
