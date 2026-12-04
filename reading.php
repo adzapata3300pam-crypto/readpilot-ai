@@ -1058,7 +1058,9 @@ $studentMode = current_student() !== null;
    // ===================== START: paste this block =====================
 
     let savedSessionId = null;
-    const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
+    const IS_ANDROID = /Android/i.test(navigator.userAgent || '')
+      || ((navigator.maxTouchPoints || 0) > 1 && /Linux/i.test(navigator.platform || ''))
+      || Boolean(navigator.userAgentData && navigator.userAgentData.platform === 'Android');
     let mediaRecorder = null;
     let audioChunks = [];
     let audioStream = null;
@@ -1671,11 +1673,11 @@ $studentMode = current_student() !== null;
         return;
       }
       recognition.lang = speechLanguageEl.value;
-      // continuous=false with fast restart makes Web Speech API emit single isolated words
-      // immediately instead of buffering and waiting for continuous multi-word phrases.
-      recognition.continuous = false;
+      // On Desktop/iOS, continuous=false with fast restart emits single isolated words immediately.
+      // On Android Chrome, continuous=true with maxAlternatives=1 avoids constant restart aborts.
+      recognition.continuous = IS_ANDROID ? true : false;
       recognition.interimResults = true;
-      recognition.maxAlternatives = 5;
+      recognition.maxAlternatives = IS_ANDROID ? 1 : 5;
       interimMatchedPerResult.clear();
       settledInterimMistake.clear();
 
@@ -1685,9 +1687,19 @@ $studentMode = current_student() !== null;
           listenStatusEl.textContent = 'Microphone active — read the highlighted word aloud…';
         }
       };
+      activeRecognition.onsoundstart = () => {
+        if (listening && recognition === activeRecognition){
+          listenStatusEl.textContent = 'Listening to your voice…';
+        }
+      };
       activeRecognition.onspeechstart = () => {
         if (listening && recognition === activeRecognition){
           listenStatusEl.textContent = 'Hearing your voice…';
+        }
+      };
+      activeRecognition.onnomatch = () => {
+        if (listening && recognition === activeRecognition){
+          listenStatusEl.textContent = 'Didn’t catch that word — try saying it clearly again.';
         }
       };
       activeRecognition.onresult = handleRecognitionResult;
