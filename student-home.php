@@ -32,6 +32,8 @@ $student = current_student();
   .reading-card button:disabled{opacity:.6;cursor:wait;}
   .student-message{margin-top:24px;padding:22px;background:var(--card);border:1px solid var(--border);border-radius:16px;color:var(--muted);font-weight:700;}
   .student-error{color:#a52e2e;}
+  .level-pill{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:6px 12px;border-radius:99px;background:var(--green-light);color:var(--green-dark);font-size:12.5px;font-weight:800;}
+  .rec-badge{display:inline-flex;align-items:center;gap:4px;margin-bottom:8px;padding:3px 9px;border-radius:99px;background:var(--green-light);color:var(--green-dark);font-size:11px;font-weight:800;width:fit-content;}
 </style>
 </head>
 <body>
@@ -43,6 +45,7 @@ $student = current_student();
   <section class="student-welcome">
     <h1 id="welcomeTitle">Your readings</h1>
     <p id="sectionLabel">Loading your classroom…</p>
+    <div id="levelBadgeWrap" hidden><span class="level-pill" id="levelBadge"></span></div>
   </section>
   <section class="reading-grid" id="readingGrid" aria-live="polite"></section>
   <div class="student-message" id="studentMessage" role="status">Loading your assigned readings…</div>
@@ -135,14 +138,21 @@ $student = current_student();
       title.textContent = resource.title;
       const meta = document.createElement('div');
       meta.className = 'book-meta';
-      meta.textContent = [resource.author, resource.level, resource.genre].filter(Boolean).join(' · ');
+      meta.textContent = [resource.author, resource.tier_label || resource.level, resource.genre].filter(Boolean).join(' · ');
       const description = document.createElement('p');
       description.textContent = resource.description || 'A reading assigned to you.';
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = 'Start reading';
       button.addEventListener('click', () => startReading(resource, button));
-      card.append(icon, title, meta, description, button);
+      if (resource.is_recommended) {
+        const badge = document.createElement('div');
+        badge.className = 'rec-badge';
+        badge.textContent = 'Recommended for your level';
+        card.append(icon, badge, title, meta, description, button);
+      } else {
+        card.append(icon, title, meta, description, button);
+      }
       readingGrid.appendChild(card);
     });
   }
@@ -162,6 +172,10 @@ $student = current_student();
       window.READPILOT_STUDENT = result.student;
       document.getElementById('welcomeTitle').textContent = 'Hi, ' + result.student.name + '!';
       document.getElementById('sectionLabel').textContent = result.student.section + ' · Your assigned readings';
+      if (result.student.proficiency && result.student.proficiency.label) {
+        document.getElementById('levelBadge').textContent = 'Your reading level: ' + result.student.proficiency.label;
+        document.getElementById('levelBadgeWrap').hidden = false;
+      }
       renderResources(Array.isArray(result.resources) ? result.resources : []);
     } catch (error) {
       showMessage(error.message || 'Unable to load your readings. Please refresh the page.', true);

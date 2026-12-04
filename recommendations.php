@@ -241,6 +241,10 @@
         <div class="tab" data-filter="dismissed">Removed</div>
       </div>
       <div class="sort-wrap">
+        <span>Section:</span>
+        <select class="sort-select" id="sectionFilter" aria-label="Filter recommendations by section">
+          <option value="all">All Sections</option>
+        </select>
         <span>Show:</span>
         <select class="sort-select" id="sortSelect" aria-label="Order of recommendations">
           <option value="recent">Newest first</option>
@@ -352,7 +356,9 @@
     var recommendations = [];
     var progressSnapshot = document.querySelector('#progressSnapshot span');
     var activeFilter = 'all';
+    var activeSection = 'all';
     var activeSort = 'recent';
+    var sectionFilterEl = document.getElementById('sectionFilter');
 
     function escapeHtml(value){
       return String(value == null ? '' : value).replace(/[&<>"']/g, function(character){
@@ -405,7 +411,7 @@
         action = '<button class="btn-outline quiet" disabled><i class="bx bx-x-circle"></i>Removed</button>';
       }
 
-      return '<div class="rec-card" data-id="'+escapeHtml(rec.id)+'" data-source="'+escapeHtml(rec.source)+'" data-status="'+escapeHtml(rec.status)+'" data-name="'+escapeHtml(rec.studentName)+'">'
+      return '<div class="rec-card" data-id="'+escapeHtml(rec.id)+'" data-source="'+escapeHtml(rec.source)+'" data-status="'+escapeHtml(rec.status)+'" data-section="'+escapeHtml(rec.sectionName || 'Unassigned')+'" data-name="'+escapeHtml(rec.studentName)+'">'
         + '<div class="rec-top">'
           + '<div class="rec-who"><div class="rec-avatar" style="background:'+escapeHtml(rec.color || '#6fbf5a')+'">'+initial+'</div>'
           + '<div><div class="rec-name">'+escapeHtml(rec.studentName)+'</div><div class="rec-meta">'+meta+'</div></div></div>'
@@ -472,15 +478,33 @@
         recList.insertBefore(group, emptyState);
       });
       cards = Array.prototype.slice.call(recList.querySelectorAll('.rec-card'));
+      populateSectionFilter();
       applyFilter(activeFilter);
       updateBanner();
       bindRecommendationActions();
     }
 
+    function populateSectionFilter(){
+      if (!sectionFilterEl) return;
+      var sections = Array.from(new Set(recommendations.map(function(r){ return r.sectionName || 'Unassigned'; })))
+        .sort(function(a,b){ return a.localeCompare(b, undefined, {numeric:true, sensitivity:'base'}); });
+      var prev = activeSection;
+      sectionFilterEl.innerHTML = '<option value="all">All Sections</option>' +
+        sections.map(function(s){ return '<option value="'+escapeHtml(s)+'">'+escapeHtml(s)+'</option>'; }).join('');
+      if (sections.indexOf(prev) !== -1) {
+        sectionFilterEl.value = prev;
+      } else {
+        activeSection = 'all';
+        sectionFilterEl.value = 'all';
+      }
+    }
+
     function applyFilter(filter){
       var visible = 0;
       cards.forEach(function(card){
-        var match = filter === 'all' || card.dataset.status === filter;
+        var statusOk = filter === 'all' || card.dataset.status === filter;
+        var sectionOk = activeSection === 'all' || card.dataset.section === activeSection;
+        var match = statusOk && sectionOk;
         card.classList.toggle('is-hidden', !match);
         if (match) visible++;
       });
@@ -501,7 +525,13 @@
       tab.addEventListener('click', function(){ setFilter(this.dataset.filter); });
     });
 
-    // ---- Sorting ----
+    // ---- Sorting & Section filter ----
+    if (sectionFilterEl) {
+      sectionFilterEl.addEventListener('change', function(){
+        activeSection = this.value;
+        applyFilter(activeFilter);
+      });
+    }
     document.getElementById('sortSelect').addEventListener('change', function(){
       activeSort = this.value;
       renderRecommendations();

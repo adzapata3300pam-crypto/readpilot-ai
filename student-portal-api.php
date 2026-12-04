@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/auth-guard.php';
+require_once __DIR__ . '/ai-eval-helper.php';
 header('Content-Type: application/json; charset=utf-8');
 
 function student_portal_response(array $data, int $status = 200): never
@@ -117,6 +118,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     assign_beginner_starter_if_needed($pdo, $teacherId, $studentId);
 
+    $metricsStmt = $pdo->prepare('SELECT wpm, accuracy, sessions_count FROM students WHERE id = ? AND teacher_id = ? LIMIT 1');
+    $metricsStmt->execute([$studentId, $teacherId]);
+    $metrics = $metricsStmt->fetch() ?: ['wpm' => 0, 'accuracy' => 0, 'sessions_count' => 0];
+    $sessionsCount = (int) ($metrics['sessions_count'] ?? 0);
+    if ($sessionsCount > 0) {
+        $proficiency = compute_proficiency_tier((int) $metrics['wpm'], (int) $metrics['accuracy']);
+        sync_adaptive_reading_material($pdo, $teacherId, $studentId, (int) $metrics['wpm'], (int) $metrics['accuracy']);
+    } else {
+        $proficiency = [
+            'tier' => 'beginner',
+            'label' => 'Beginner (Starter)',
+            'guidance' => 'Start with your first reading to personalize your level.',
+        ];
+    }
+
     $statement = $pdo->prepare(
         'SELECT DISTINCT r.id, r.title, r.author, r.genre, r.level, r.lexile,
                 r.words, r.description
@@ -132,14 +148,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     foreach ($resources as &$resource) {
         $resource['id'] = (int) $resource['id'];
         $resource['words'] = (int) $resource['words'];
+        $resTier = classify_resource_tier((string) ($resource['lexile'] ?? ''), (string) ($resource['level'] ?? ''));
+        $resource['tier'] = $resTier['tier'];
+        $resource['tier_label'] = $resTier['label'];
+        $resource['is_recommended'] = ($resTier['tier'] === $proficiency['tier']);
     }
     unset($resource);
+
+    usort($resources, static function (array $a, array $b): int {
+        return ($b['is_recommended'] <=> $a['is_recommended']) ?: strcmp($a['title'], $b['title']);
+    });
 
     student_portal_response([
         'student' => [
             'id' => $studentId,
             'name' => $student['name'],
             'section' => $student['section_name'],
+            'proficiency' => $proficiency,
         ],
         'resources' => $resources,
         'csrf_token' => csrf_token(),
@@ -277,6 +302,12 @@ try {
     );
     $activity->execute([$studentId, $teacherId, $sectionId, $resourceId]);
     $pdo->commit();
+
+    try {
+        evaluate_and_recommend_session($pdo, $teacherId, $sessionId);
+    } catch (Throwable $aiException) {
+        error_log('Student portal AI evaluation skipped: ' . $aiException->getMessage());
+    }
 
     student_portal_response(['ok' => true, 'session_id' => $sessionId]);
 } catch (Throwable $exception) {
