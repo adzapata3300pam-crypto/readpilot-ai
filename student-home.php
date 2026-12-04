@@ -187,16 +187,26 @@ $student = current_student();
   loadReadings();
   setInterval(() => {
     fetch('student-portal-api.php?ping=1').catch(() => {});
-  }, 30000);
+  }, 15000);
+  let __rpBeaconSent = false;
+  function sendStudentLogoutBeacon() {
+    if (__rpBeaconSent || window.__rpNavigating) return;
+    __rpBeaconSent = true;
+    try {
+      fetch('student-logout.php?beacon=1', { method: 'POST', keepalive: true, credentials: 'same-origin' }).catch(() => {});
+    } catch (e) {}
+    if (navigator.sendBeacon) {
+      navigator.sendBeacon('student-logout.php?beacon=1');
+    }
+  }
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a[href]');
     if (link && link.origin === window.location.origin) window.__rpNavigating = true;
   });
   window.addEventListener('pagehide', (e) => {
-    if (!e.persisted && !window.__rpNavigating && navigator.sendBeacon) {
-      navigator.sendBeacon('student-logout.php?beacon=1');
-    }
+    if (!e.persisted) sendStudentLogoutBeacon();
   });
+  window.addEventListener('beforeunload', sendStudentLogoutBeacon);
 </script>
 </body>
 </html>

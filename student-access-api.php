@@ -121,11 +121,11 @@ try {
     $lookup = $pdo->prepare(
         'SELECT s.id, s.teacher_id, c.id AS classroom_id, p.pin_hash,
                 s.active_session_token,
-                (s.active_session_token IS NOT NULL AND s.active_session_seen_at > DATE_SUB(NOW(), INTERVAL 90 SECOND)) AS has_active_session,
+                (s.active_session_token IS NOT NULL AND s.active_session_seen_at > DATE_SUB(NOW(), INTERVAL 35 SECOND)) AS has_active_session,
                 EXISTS(
                     SELECT 1 FROM student_reading_activity sra
                     WHERE sra.student_id = s.id AND sra.status = \'reading\'
-                      AND sra.updated_at > DATE_SUB(NOW(), INTERVAL 90 SECOND)
+                      AND sra.updated_at > DATE_SUB(NOW(), INTERVAL 35 SECOND)
                 ) AS is_actively_reading
          FROM classroom_access_codes c
          INNER JOIN users u ON u.id = c.teacher_id AND u.status = \'active\'
