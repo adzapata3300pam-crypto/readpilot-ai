@@ -783,6 +783,7 @@ $studentMode = current_student() !== null;
     let sessionStruggles = []; // tricky words logged during THIS reading (reset on "Read Again")
     let wordTelemetry = new Map(); // key: "lineIndex:wordIndex" -> { word, displayWord, line, attempts, mistakes, phonics, markedTricky, solved }
     let interimMatchedPerResult = new Map(); // resultIndex -> number of leading words already matched in interim
+    let settledInterimMistake = new Map(); // resultIndex -> last unmatched interim word already logged
     let autoPlaying = false;
     let autoTimer = null;
     let recognition = null;
@@ -1502,6 +1503,17 @@ $studentMode = current_student() !== null;
         .replace(/ph/g, 'f')
         .replace(/ck/g, 'k');
     }
+    function phoneticKey(word){
+      return accentKey(word)
+        .replace(/([a-z])\1+/g, '$1')
+        .replace(/c(?=[eiy])/g, 's')
+        .replace(/c/g, 'k')
+        .replace(/qu/g, 'kw')
+        .replace(/x/g, 'ks')
+        .replace(/z/g, 's')
+        .replace(/[aou]/g, 'a')
+        .replace(/[ei]/g, 'e');
+    }
     function soundsLikeMatch(spoken, target){
       if (!spoken || !target) return false;
       const s = spoken.replace(/'/g, '');
@@ -1511,6 +1523,12 @@ $studentMode = current_student() !== null;
       if (h1 !== undefined && h1 === HOMOPHONE_MAP.get(t)) return true;
       if (CONTRACTION_EXPANSIONS[t] === s || CONTRACTION_EXPANSIONS[s] === t) return true;
       if (accentKey(s) === accentKey(t)) return true;
+      if (phoneticKey(s) === phoneticKey(t)) return true;
+      // Handle -ed past tense / voiceless stop endings (e.g. "topped" <-> "tap", "hopped" <-> "hop")
+      const sStem = s.length >= 5 && s.endsWith('ed') ? s.slice(0, -2).replace(/(.)\1$/, '$1') : '';
+      const tStem = t.length >= 5 && t.endsWith('ed') ? t.slice(0, -2).replace(/(.)\1$/, '$1') : '';
+      if (sStem && sStem.length >= 3 && phoneticKey(sStem) === phoneticKey(t)) return true;
+      if (tStem && tStem.length >= 3 && phoneticKey(s) === phoneticKey(tStem)) return true;
       const shorter = Math.min(s.length, t.length);
       const longer = Math.max(s.length, t.length);
       if (shorter >= 3 && shorter / longer >= 0.75 && editDistance(s, t) <= 1) return true;
@@ -1566,6 +1584,7 @@ $studentMode = current_student() !== null;
       recognition.interimResults = true;
       recognition.maxAlternatives = 3;
       interimMatchedPerResult.clear();
+      settledInterimMistake.clear();
 
       const activeRecognition = recognition;
       activeRecognition.onstart = () => {
@@ -1607,6 +1626,7 @@ $studentMode = current_student() !== null;
         clearTimeout(interimSettleTimer);
         interimSettleTimer = null;
         interimMatchedPerResult.clear();
+        settledInterimMistake.clear();
         if (listening && recognition === activeRecognition){
           clearTimeout(recognitionRestartTimer);
           recognitionRestartTimer = setTimeout(() => {
@@ -1718,12 +1738,25 @@ $studentMode = current_student() !== null;
           listenStatusEl.textContent = 'Hearing: "' + primaryWords.join(' ') + '"';
           let matchedCount = alreadyMatched;
           let unmatchedWord = '';
+          let unmatchedIdx = -1;
           for (let idx = alreadyMatched; idx < primaryWords.length; ){
             const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
             if (!targetEl) break;
             const res = matchSpokenAt(altWordsList, idx, targetEl.textContent);
             if (!res.matched){
+              // Allow self-correction within the same utterance (e.g. "uh bright" or "bite bright")
+              if (idx + 1 < primaryWords.length){
+                const nextRes = matchSpokenAt(altWordsList, idx + 1, targetEl.textContent);
+                if (nextRes.matched){
+                  recordWordMistake(primaryWords[idx], targetEl);
+                  advanceMatchedWord(targetEl);
+                  idx += 1 + nextRes.consumed;
+                  matchedCount = idx;
+                  continue;
+                }
+              }
               unmatchedWord = primaryWords[idx];
+              unmatchedIdx = idx;
               break;
             }
             advanceMatchedWord(targetEl);
@@ -1732,18 +1765,20 @@ $studentMode = current_student() !== null;
           }
           interimMatchedPerResult.set(i, matchedCount);
 
-          // If a beginner reads one word slowly and pauses, settle the unmatched
-          // interim word after 900ms instead of waiting indefinitely for isFinal.
+          // If a beginner reads one word slowly and pauses, give feedback after 900ms
+          // WITHOUT advancing interimMatchedPerResult so if the browser revises or
+          // the student repeats the word, it is still matched immediately.
           if (unmatchedWord){
             const settleResultIdx = i;
-            const settleWordIdx = matchedCount;
+            const settleWordIdx = unmatchedIdx;
             const settleSpoken = unmatchedWord;
             interimSettleTimer = setTimeout(() => {
               if (!listening) return;
               const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
               if (!targetEl) return;
-              if ((interimMatchedPerResult.get(settleResultIdx) || 0) <= settleWordIdx){
-                interimMatchedPerResult.set(settleResultIdx, settleWordIdx + 1);
+              if ((interimMatchedPerResult.get(settleResultIdx) || 0) <= settleWordIdx &&
+                  settledInterimMistake.get(settleResultIdx) !== settleWordIdx + ':' + settleSpoken){
+                settledInterimMistake.set(settleResultIdx, settleWordIdx + ':' + settleSpoken);
                 recordWordMistake(settleSpoken, targetEl);
               }
             }, 900);
@@ -1751,8 +1786,10 @@ $studentMode = current_student() !== null;
           continue;
         }
 
-        // Final result: process any words not yet matched or settled during interim
+        // Final result: process any words not yet matched during interim
         interimMatchedPerResult.delete(i);
+        const alreadySettledKey = settledInterimMistake.get(i) || '';
+        settledInterimMistake.delete(i);
         const remaining = primaryWords.slice(alreadyMatched);
         if (!remaining.length) continue;
         listenStatusEl.textContent = 'Heard: "' + primaryWords.join(' ') + '"';
@@ -1764,8 +1801,12 @@ $studentMode = current_student() !== null;
           const res = matchSpokenAt(altWordsList, idx, targetEl.textContent);
 
           if (!res.matched){
-            recordWordMistake(spokenWord, targetEl);
-            break;
+            if (alreadySettledKey !== idx + ':' + spokenWord){
+              recordWordMistake(spokenWord, targetEl);
+            }
+            // Scan ahead in case the student self-corrected in the same utterance
+            idx += 1;
+            continue;
           }
           advanceMatchedWord(targetEl);
           idx += res.consumed;
