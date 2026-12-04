@@ -195,22 +195,22 @@ $studentMode = current_student() !== null;
   'use strict';
 
   const PHONICS_CARDS = [
-    { id:'short-a', group:'short', tag:'Short Vowel', grapheme:'a', cue:'Say /a/ as in apple', parts:'c · a · t', word:'cat', spokenCue:'aah, aah, like cat', spokenBlend:'kuh, aah, tuh, cat' },
-    { id:'short-e', group:'short', tag:'Short Vowel', grapheme:'e', cue:'Say /e/ as in egg', parts:'b · e · d', word:'bed', spokenCue:'ehh, ehh, like bed', spokenBlend:'buh, ehh, duh, bed' },
-    { id:'short-i', group:'short', tag:'Short Vowel', grapheme:'i', cue:'Say /i/ as in igloo', parts:'p · i · g', word:'pig', spokenCue:'ihh, ihh, like pig', spokenBlend:'puh, ihh, guh, pig' },
-    { id:'short-o', group:'short', tag:'Short Vowel', grapheme:'o', cue:'Say /o/ as in octopus', parts:'b · o · x', word:'box', spokenCue:'aww, aww, like box', spokenBlend:'buh, aww, ks, box' },
-    { id:'short-u', group:'short', tag:'Short Vowel', grapheme:'u', cue:'Say /u/ as in umbrella', parts:'s · u · n', word:'sun', spokenCue:'uhh, uhh, like sun', spokenBlend:'sss, uhh, nnn, sun' },
-    { id:'dig-sh', group:'digraph', tag:'Digraph', grapheme:'sh', cue:'Quiet sound: "shhh"', parts:'sh · i · p', word:'ship', synth:'sh', spokenCue:'ship', spokenBlend:'ihh, puh, ship' },
-    { id:'dig-ch', group:'digraph', tag:'Digraph', grapheme:'ch', cue:'Train sound: "ch-ch"', parts:'ch · i · p', word:'chip', synth:'ch', spokenCue:'chip', spokenBlend:'ihh, puh, chip' },
-    { id:'dig-th', group:'digraph', tag:'Digraph', grapheme:'th', cue:'Tongue gently between teeth', parts:'th · i · n', word:'thin', synth:'th', spokenCue:'thin', spokenBlend:'ihh, nnn, thin' },
-    { id:'dig-wh', group:'digraph', tag:'Digraph', grapheme:'wh', cue:'Soft breathy /w/ sound', parts:'wh · e · n', word:'when', synth:'wh', spokenCue:'when', spokenBlend:'ehh, nnn, when' },
-    { id:'bl-st', group:'blend', tag:'Blend', grapheme:'st', cue:'Slide /s/ into /t/', parts:'st · o · p', word:'stop', spokenCue:'stuh, stuh, like stop', spokenBlend:'stuh, aww, puh, stop' },
-    { id:'bl-tr', group:'blend', tag:'Blend', grapheme:'tr', cue:'Slide /t/ into /r/', parts:'tr · ee', word:'tree', spokenCue:'truh, truh, like tree', spokenBlend:'truh, eee, tree' },
-    { id:'bl-bl', group:'blend', tag:'Blend', grapheme:'bl', cue:'Slide /b/ into /l/', parts:'bl · u · e', word:'blue', spokenCue:'bluh, bluh, like blue', spokenBlend:'bluh, ooo, blue' },
-    { id:'bl-cr', group:'blend', tag:'Blend', grapheme:'cr', cue:'Slide /c/ into /r/', parts:'cr · a · b', word:'crab', spokenCue:'kruh, kruh, like crab', spokenBlend:'kruh, aah, buh, crab' },
-    { id:'long-ae', group:'long', tag:'Magic E', grapheme:'a_e', cue:'Silent e makes A say its name', parts:'c · a · k · e', word:'cake', spokenCue:'ay, ay, like cake', spokenBlend:'kuh, ay, kuh, cake' },
-    { id:'long-ie', group:'long', tag:'Magic E', grapheme:'i_e', cue:'Silent e makes I say its name', parts:'b · i · k · e', word:'bike', spokenCue:'eye, eye, like bike', spokenBlend:'buh, eye, kuh, bike' },
-    { id:'long-ee', group:'long', tag:'Vowel Team', grapheme:'ee', cue:'Two e’s say long /ē/', parts:'s · ee · d', word:'seed', spokenCue:'eee, eee, like seed', spokenBlend:'sss, eee, duh, seed' }
+    { id:'short-a', group:'short', tag:'Short Vowel', grapheme:'a', cue:'Short /a/ as in apple', parts:'at · bat · cat', word:'cat', spokenCue:'Short a, apple, cat', spokenBlend:'at, bat, cat' },
+    { id:'short-e', group:'short', tag:'Short Vowel', grapheme:'e', cue:'Short /e/ as in egg', parts:'ed · red · bed', word:'bed', spokenCue:'Short e, egg, bed', spokenBlend:'ed, red, bed' },
+    { id:'short-i', group:'short', tag:'Short Vowel', grapheme:'i', cue:'Short /i/ as in igloo', parts:'ig · big · pig', word:'pig', spokenCue:'Short i, igloo, pig', spokenBlend:'ig, big, pig' },
+    { id:'short-o', group:'short', tag:'Short Vowel', grapheme:'o', cue:'Short /o/ as in octopus', parts:'ox · fox · box', word:'box', spokenCue:'Short o, octopus, box', spokenBlend:'ox, fox, box' },
+    { id:'short-u', group:'short', tag:'Short Vowel', grapheme:'u', cue:'Short /u/ as in umbrella', parts:'un · fun · sun', word:'sun', spokenCue:'Short u, umbrella, sun', spokenBlend:'un, fun, sun' },
+    { id:'dig-sh', group:'digraph', tag:'Digraph', grapheme:'sh', cue:'Quiet sound: shush, ship', parts:'lip · sip · ship', word:'ship', spokenCue:'Shush, shine, ship', spokenBlend:'lip, sip, ship' },
+    { id:'dig-ch', group:'digraph', tag:'Digraph', grapheme:'ch', cue:'Train sound: choo-choo, chip', parts:'dip · tip · chip', word:'chip', spokenCue:'Choo choo, cheese, chip', spokenBlend:'dip, tip, chip' },
+    { id:'dig-th', group:'digraph', tag:'Digraph', grapheme:'th', cue:'Soft sound: think, thumb, thin', parts:'in · pin · thin', word:'thin', spokenCue:'Think, thumb, thin', spokenBlend:'in, pin, thin' },
+    { id:'dig-wh', group:'digraph', tag:'Digraph', grapheme:'wh', cue:'Breathy sound: whisper, when', parts:'hen · pen · when', word:'when', spokenCue:'Whisper, whale, when', spokenBlend:'hen, pen, when' },
+    { id:'bl-st', group:'blend', tag:'Blend', grapheme:'st', cue:'Blend /st/: star, step, stop', parts:'hop · top · stop', word:'stop', spokenCue:'Star, step, stop', spokenBlend:'hop, top, stop' },
+    { id:'bl-tr', group:'blend', tag:'Blend', grapheme:'tr', cue:'Blend /tr/: train, truck, tree', parts:'see · bee · tree', word:'tree', spokenCue:'Train, truck, tree', spokenBlend:'see, bee, tree' },
+    { id:'bl-bl', group:'blend', tag:'Blend', grapheme:'bl', cue:'Blend /bl/: block, blink, blue', parts:'glue · true · blue', word:'blue', spokenCue:'Block, blink, blue', spokenBlend:'glue, true, blue' },
+    { id:'bl-cr', group:'blend', tag:'Blend', grapheme:'cr', cue:'Blend /cr/: crown, crunch, crab', parts:'cab · lab · crab', word:'crab', spokenCue:'Crown, crunch, crab', spokenBlend:'cab, lab, crab' },
+    { id:'long-ae', group:'long', tag:'Magic E', grapheme:'a_e', cue:'Long A: bake, make, cake', parts:'bake · make · cake', word:'cake', spokenCue:'Long A, bake, cake', spokenBlend:'bake, make, cake' },
+    { id:'long-ie', group:'long', tag:'Magic E', grapheme:'i_e', cue:'Long I: like, hike, bike', parts:'like · hike · bike', word:'bike', spokenCue:'Long I, like, bike', spokenBlend:'like, hike, bike' },
+    { id:'long-ee', group:'long', tag:'Vowel Team', grapheme:'ee', cue:'Long E: bee, feed, seed', parts:'feed · need · seed', word:'seed', spokenCue:'Long E, bee, seed', spokenBlend:'feed, need, seed' }
   ];
 
   const ECHO_SENTENCES = [
@@ -223,64 +223,6 @@ $studentMode = current_student() !== null;
   const mastered = new Set();
   function updateMasteredCount(){
     document.getElementById('masteredCount').textContent = String(mastered.size);
-  }
-
-  let audioCtx = null;
-  function getAudioCtx(){
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!audioCtx) audioCtx = new Ctx();
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-    return audioCtx;
-  }
-
-  function playNoiseBurst(ctx, startOffset, duration, filterType, freq, q, peakGain){
-    const sampleRate = ctx.sampleRate;
-    const len = Math.max(1, Math.floor(sampleRate * duration));
-    const buffer = ctx.createBuffer(1, len, sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = filterType;
-    filter.frequency.value = freq;
-    filter.Q.value = q;
-
-    const gain = ctx.createGain();
-    const t0 = ctx.currentTime + startOffset;
-    gain.gain.setValueAtTime(0.001, t0);
-    gain.gain.linearRampToValueAtTime(peakGain, t0 + Math.min(0.05, duration * 0.25));
-    gain.gain.exponentialRampToValueAtTime(0.001, t0 + duration);
-
-    src.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-    src.start(t0);
-    src.stop(t0 + duration + 0.02);
-  }
-
-  function playPhonemeSynth(type, onDone){
-    const ctx = getAudioCtx();
-    if (!ctx) { if (onDone) onDone(); return; }
-    let totalMs = 550;
-    if (type === 'sh') {
-      playNoiseBurst(ctx, 0, 0.58, 'bandpass', 2200, 1.4, 0.35);
-      totalMs = 620;
-    } else if (type === 'ch') {
-      playNoiseBurst(ctx, 0, 0.13, 'bandpass', 2800, 1.8, 0.42);
-      playNoiseBurst(ctx, 0.22, 0.13, 'bandpass', 2800, 1.8, 0.42);
-      totalMs = 450;
-    } else if (type === 'th') {
-      playNoiseBurst(ctx, 0, 0.45, 'bandpass', 4200, 1.2, 0.28);
-      totalMs = 520;
-    } else if (type === 'wh') {
-      playNoiseBurst(ctx, 0, 0.38, 'lowpass', 850, 1.0, 0.35);
-      totalMs = 450;
-    }
-    if (onDone) setTimeout(onDone, totalMs);
   }
 
   function speakText(text, rate){
@@ -365,22 +307,12 @@ $studentMode = current_student() !== null;
       el.querySelector('.sound-btn').addEventListener('click', () => {
         fb.style.color = 'var(--muted)';
         fb.textContent = 'Playing sound cue: ' + card.cue;
-        if (card.synth) {
-          if ('speechSynthesis' in window) try { window.speechSynthesis.cancel(); } catch (e) {}
-          playPhonemeSynth(card.synth, () => speakText(card.spokenCue, 0.82));
-        } else {
-          speakText(card.spokenCue, 0.78);
-        }
+        speakText(card.spokenCue, 0.78);
       });
       el.querySelector('.blend-btn').addEventListener('click', () => {
         fb.style.color = 'var(--muted)';
-        fb.textContent = 'Blending: ' + card.parts + ' → ' + card.word;
-        if (card.synth) {
-          if ('speechSynthesis' in window) try { window.speechSynthesis.cancel(); } catch (e) {}
-          playPhonemeSynth(card.synth, () => speakText(card.spokenBlend, 0.74));
-        } else {
-          speakText(card.spokenBlend, 0.72);
-        }
+        fb.textContent = 'Word family: ' + card.parts;
+        speakText(card.spokenBlend, 0.72);
       });
       const sayBtn = el.querySelector('.say-btn');
       sayBtn.addEventListener('click', () => listenForWord(card.word, sayBtn, fb, el));
