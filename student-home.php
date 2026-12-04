@@ -183,6 +183,9 @@ $student = current_student();
   }
 
   loadReadings();
+  setInterval(() => {
+    fetch('student-portal-api.php?ping=1').catch(() => {});
+  }, 45000);
 </script>
 </body>
 </html>

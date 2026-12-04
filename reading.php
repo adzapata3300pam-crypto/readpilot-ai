@@ -66,17 +66,18 @@ $studentMode = current_student() !== null;
   *{box-sizing:border-box;}
   :focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
   html,body{
-    margin:0;height:100%;
+    margin:0;min-height:100%;
     font-family:'Nunito', sans-serif;
     background:
       radial-gradient(1200px 600px at 15% -10%, var(--stage-glow-1), transparent 60%),
       radial-gradient(900px 500px at 100% 110%, var(--stage-glow-2), transparent 60%),
       linear-gradient(160deg, var(--stage-bg-1) 0%, var(--stage-bg-2) 100%);
     color:var(--ink);
-    overflow:hidden;
+    overflow-x:hidden;
+    overflow-y:auto;
     transition:background .3s ease, color .3s ease;
   }
-  .page{display:flex;flex-direction:column;height:100vh;}
+  .page{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;}
 
   /* ---------- Top bar ---------- */
   .topbar{
@@ -392,6 +393,25 @@ $studentMode = current_student() !== null;
     display:flex;align-items:center;justify-content:center;
   }
   .font-btn:hover{background:var(--footer-button-hover);}
+
+  @media (max-width: 900px), (max-height: 760px){
+    .topbar{padding:10px 14px;flex-wrap:wrap;gap:8px;}
+    .top-right{gap:8px;flex-wrap:wrap;}
+    .stage{padding:14px 14px 18px;gap:14px;}
+    .sentence-wrap{padding:16px 14px;}
+    .controls-row{gap:16px;}
+    .mic-btn{width:64px;height:64px;}
+    .mic-btn .bx{font-size:26px;}
+    .nav-btn{width:46px;height:46px;}
+    .bottombar{padding:10px 14px;flex-wrap:wrap;gap:10px;}
+    .progress-track{min-width:120px;}
+  }
+  @media (max-width: 520px){
+    .brand-text{font-size:15px;}
+    .timer-pill{padding:6px 10px;font-size:11.5px;}
+    .exit-btn{padding:6px 12px;font-size:11.5px;min-height:40px;}
+    .theme-toggle{width:40px;height:40px;}
+  }
 
   /* ---------- Toast (local copy, same look as the rest of the site) ---------- */
   .toast{

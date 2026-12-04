@@ -62,7 +62,7 @@ function current_student(): ?array
 
     $statement = db()->prepare(
         'SELECT s.id, s.teacher_id, s.section_id, s.name, s.status,
-                sec.name AS section_name
+                s.active_session_token, sec.name AS section_name
          FROM students s
          INNER JOIN sections sec ON sec.id = s.section_id AND sec.teacher_id = s.teacher_id
          INNER JOIN classroom_access_codes c
@@ -75,10 +75,20 @@ function current_student(): ?array
     $statement->execute([(int) $sessionStudent['classroom_id'], (int) $sessionStudent['id']]);
     $student = $statement->fetch() ?: null;
 
-    if (!$student) {
+    $sessionToken = (string) ($sessionStudent['session_token'] ?? '');
+    if (
+        !$student
+        || $sessionToken === ''
+        || empty($student['active_session_token'])
+        || !hash_equals((string) $student['active_session_token'], $sessionToken)
+    ) {
         unset($_SESSION['readpilot_student']);
         return null;
     }
+
+    db()->prepare('UPDATE students SET active_session_seen_at = NOW() WHERE id = ?')
+        ->execute([(int) $student['id']]);
+    unset($student['active_session_token']);
 
     return $student;
 }

@@ -112,7 +112,14 @@ try {
     }
 
     $lookup = $pdo->prepare(
-        'SELECT s.id, s.teacher_id, c.id AS classroom_id, p.pin_hash
+        'SELECT s.id, s.teacher_id, c.id AS classroom_id, p.pin_hash,
+                s.active_session_token,
+                (s.active_session_token IS NOT NULL AND s.active_session_seen_at > DATE_SUB(NOW(), INTERVAL 3 MINUTE)) AS has_active_session,
+                EXISTS(
+                    SELECT 1 FROM student_reading_activity sra
+                    WHERE sra.student_id = s.id AND sra.status = \'reading\'
+                      AND sra.updated_at > DATE_SUB(NOW(), INTERVAL 3 MINUTE)
+                ) AS is_actively_reading
          FROM classroom_access_codes c
          INNER JOIN users u ON u.id = c.teacher_id AND u.status = \'active\'
          INNER JOIN sections sec ON sec.id = c.section_id AND sec.teacher_id = c.teacher_id
@@ -133,11 +140,30 @@ try {
         ], 401);
     }
 
+    $currentSessionToken = (string) ($_SESSION['readpilot_student']['session_token'] ?? '');
+    $sameDevice = $currentSessionToken !== ''
+        && !empty($account['active_session_token'])
+        && hash_equals((string) $account['active_session_token'], $currentSessionToken);
+
+    if (!$sameDevice && (!empty($account['has_active_session']) || !empty($account['is_actively_reading']))) {
+        student_access_response([
+            'error' => 'This student is already active or conducting a reading on another device. Please sign out or finish there first.',
+        ], 409);
+    }
+
+    $sessionToken = bin2hex(random_bytes(24));
+    $pdo->prepare(
+        'UPDATE students
+         SET active_session_token = ?, active_session_seen_at = NOW()
+         WHERE id = ?'
+    )->execute([$sessionToken, (int) $account['id']]);
+
     session_regenerate_id(true);
     $_SESSION = [];
     $_SESSION['readpilot_student'] = [
         'id' => (int) $account['id'],
         'classroom_id' => (int) $account['classroom_id'],
+        'session_token' => $sessionToken,
     ];
 
     student_access_response(['ok' => true]);
