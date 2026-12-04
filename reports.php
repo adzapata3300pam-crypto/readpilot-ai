@@ -297,7 +297,7 @@
   html[data-theme="dark"] .btn-outline,
   html[data-theme="dark"] .sel{background:var(--card);color:var(--ink);border-color:var(--border);}
   html[data-theme="dark"] .report-table tbody tr:hover{background:var(--bg);}
-  html[data-theme="dark"] .tip-icon{background:#4a3c1a;}
+  html[data-theme="dark"] .tip-icon{background:#3a3d40;}
   html[data-theme="dark"] .tip-title{color:var(--ink);}
   html[data-theme="dark"] .tip-text{color:#bcd6c5;}
   html[data-theme="dark"] .tip-close{background:rgba(255,255,255,0.08);}
@@ -429,7 +429,6 @@
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 
@@ -596,7 +595,10 @@
       if(activeRange==='month') return 30;
       return Number.POSITIVE_INFINITY;
     }
-    function inCurrentPeriod(ts){ return activeRange==='all' || Date.now()-ts <= rangeDays()*DAY; }
+    function inCurrentPeriod(ts){
+      return Number.isFinite(ts) && ts <= Date.now() &&
+        (activeRange==='all' || Date.now()-ts <= rangeDays()*DAY);
+    }
     function inPreviousPeriod(ts){
       if(activeRange==='all') return false;
       const d = rangeDays();
@@ -755,7 +757,8 @@
     }
 
     function renderTrendChart(){
-      const periodSessions = sessions.filter(s=>inCurrentPeriod(s.ts));
+      const now = Date.now();
+      const periodSessions = sessions.filter(s=>Number.isFinite(s.wpm) && inCurrentPeriod(s.ts));
       const chartWrap = document.getElementById('trendChartWrap');
       if(!periodSessions.length){
         chartWrap.innerHTML = `<div style="font-size:12.5px;color:var(--muted);font-weight:600;padding:20px 0;">${activeRange==='all'?'No saved reading sessions found for this teacher yet.':'No reading sessions found in this period. Choose All Time to see older saved sessions.'}</div>`;
@@ -775,7 +778,8 @@
           const bucketSessions = periodSessions.filter(s=>s.ts>=start && s.ts<end);
           points.push({
             label:new Date(start).toLocaleDateString(undefined,{month:'short',day:'numeric'}),
-            value:bucketSessions.length?Math.round(avg(bucketSessions,'wpm')):null
+            value:bucketSessions.length?Math.round(avg(bucketSessions,'wpm')):null,
+            count:bucketSessions.length
           });
         }
       } else {
@@ -783,22 +787,32 @@
           const endAgoDays = i*cfg.spanDays;
           const startAgoDays = endAgoDays + cfg.spanDays;
           const bucketSessions = periodSessions.filter(s=>{
-            const age = Date.now()-s.ts;
+            const age = now-s.ts;
             return age >= endAgoDays*DAY && age < startAgoDays*DAY;
           });
-          const labelDate = new Date(Date.now() - endAgoDays*DAY);
+          const labelDate = new Date(now - (endAgoDays + cfg.spanDays / 2)*DAY);
           points.push({
             label:labelDate.toLocaleDateString(undefined,cfg.fmt),
-            value:bucketSessions.length?Math.round(avg(bucketSessions,'wpm')):null
+            value:bucketSessions.length?Math.round(avg(bucketSessions,'wpm')):null,
+            count:bucketSessions.length
           });
         }
       }
 
-      const W = 640, H = 220, padL = 34, padR = 14, padT = 16, padB = 26;
+      const W = 640, H = 220, padL = 46, padR = 14, padT = 16, padB = 26;
       const vals = points.filter(p=>p.value!==null).map(p=>p.value);
       const minV = Math.min(...vals), maxV = Math.max(...vals);
-      const range = Math.max(maxV-minV, 20);
-      const yFor = v => padT + (1 - (v-minV)/range) * (H-padT-padB);
+      const roughStep = (maxV-minV) > 0 ? (maxV-minV)/4 : Math.max(Math.abs(maxV)*0.1, 10);
+      const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
+      const normalizedStep = roughStep/magnitude;
+      const step = Math.max(1, (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * magnitude);
+      let axisMin = Math.floor(minV/step)*step;
+      let axisMax = Math.ceil(maxV/step)*step;
+      if(axisMin === axisMax){
+        axisMin -= step;
+        axisMax += step;
+      }
+      const yFor = v => padT + (1 - (v-axisMin)/(axisMax-axisMin)) * (H-padT-padB);
       const xFor = i => points.length===1
         ? (W/2)
         : padL + (i/(points.length-1)) * (W-padL-padR);
@@ -820,21 +834,27 @@
         ? `${linePath} L ${xFor(points.length-1).toFixed(1)} ${H-padB} L ${xFor(0).toFixed(1)} ${H-padB} Z`
         : '';
 
-      const gridLines = [0,1,2,3].map(i=>{
-        const y = padT + (i/3)*(H-padT-padB);
+      const ticks = [];
+      for(let value=axisMin; value<=axisMax+step*0.001; value+=step){
+        ticks.push(value);
+      }
+      const gridLines = ticks.map(value=>{
+        const y = yFor(value);
         return `<line class="grid-line" x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}"/>`;
       }).join('');
+      const yLabels = ticks.map(value=>`
+        <text class="axis-label" x="${padL-8}" y="${(yFor(value)+3).toFixed(1)}" text-anchor="end">${Math.round(value)}</text>`).join('');
 
       const dots = points.map((p,i)=>p.value===null?'':`
         <circle class="point" cx="${xFor(i).toFixed(1)}" cy="${yFor(p.value).toFixed(1)}" r="4" fill="#fff" stroke="var(--green-dark)" stroke-width="2">
-          <title>${p.label}: ${p.value} WPM</title>
+          <title>${p.label}: ${p.value} WPM average across ${p.count} session${p.count===1?'':'s'}</title>
         </circle>`).join('');
 
       const labels = points.map((p,i)=>`
         <text class="axis-label" x="${xFor(i).toFixed(1)}" y="${H-8}" text-anchor="middle">${p.label}</text>`).join('');
 
       chartWrap.innerHTML = `
-        <svg class="trend-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+        <svg class="trend-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Class average reading speed over time, measured in words per minute" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#6fbf5a" stop-opacity="0.35"/>
@@ -842,6 +862,7 @@
             </linearGradient>
           </defs>
           ${gridLines}
+          ${yLabels}
           ${areaPath?`<path d="${areaPath}" fill="url(#trendFill)" stroke="none"/>`:''}
           <path d="${linePath}" fill="none" stroke="var(--green-dark)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
           ${dots}

@@ -1,0 +1,284 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/auth-guard.php';
+header('Content-Type: application/json; charset=utf-8');
+
+function student_portal_response(array $data, int $status = 200): never
+{
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+function assign_beginner_starter_if_needed(PDO $pdo, int $teacherId, int $studentId): void
+{
+    try {
+        $pdo->beginTransaction();
+
+        $student = $pdo->prepare(
+            'SELECT id FROM students
+             WHERE id = ? AND teacher_id = ? AND status <> \'inactive\'
+             FOR UPDATE'
+        );
+        $student->execute([$studentId, $teacherId]);
+        if (!$student->fetchColumn()) {
+            $pdo->rollBack();
+            student_portal_response(['error' => 'This student account is inactive.'], 403);
+        }
+
+        $existing = $pdo->prepare(
+            'SELECT 1 FROM resource_assignments
+             WHERE teacher_id = ? AND student_id = ? LIMIT 1'
+        );
+        $existing->execute([$teacherId, $studentId]);
+        if (!$existing->fetchColumn()) {
+            $resources = $pdo->prepare(
+                'SELECT id, lexile FROM resources
+                 WHERE created_by IS NULL OR created_by = ?
+                 ORDER BY title'
+            );
+            $resources->execute([$teacherId]);
+
+            $starterId = null;
+            $lowestLexile = PHP_INT_MAX;
+            foreach ($resources->fetchAll() as $resource) {
+                if (!preg_match('/\d+/', (string) $resource['lexile'], $matches)) {
+                    continue;
+                }
+
+                $lexile = (int) $matches[0];
+                if ($lexile <= 450 && $lexile < $lowestLexile) {
+                    $lowestLexile = $lexile;
+                    $starterId = (int) $resource['id'];
+                }
+            }
+
+            if ($starterId !== null) {
+                $assignment = $pdo->prepare(
+                    'INSERT INTO resource_assignments (teacher_id, resource_id, student_id)
+                     VALUES (?, ?, ?)'
+                );
+                $assignment->execute([$teacherId, $starterId, $studentId]);
+            }
+        }
+
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Beginner starter assignment failed: ' . $exception->getMessage());
+        student_portal_response(['error' => 'Unable to prepare your readings right now. Please try again.'], 500);
+    }
+}
+
+$student = current_student();
+if (!$student) {
+    student_portal_response(['error' => 'Your classroom session expired. Join your class again.'], 401);
+}
+
+$pdo = db();
+$studentId = (int) $student['id'];
+$teacherId = (int) $student['teacher_id'];
+$sectionId = (int) $student['section_id'];
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    $resourceId = filter_var($_GET['resource_id'] ?? null, FILTER_VALIDATE_INT);
+    if ($resourceId) {
+        $reading = $pdo->prepare(
+            'SELECT r.id, r.title, r.author, r.genre, r.level, r.lexile,
+                    r.words, r.description, r.tags_json, r.story_json,
+                    (SELECT rm.content_text
+                     FROM resource_materials rm
+                     WHERE rm.resource_id = r.id AND rm.teacher_id = ?
+                     ORDER BY rm.id DESC LIMIT 1) AS content
+             FROM resource_assignments ra
+             INNER JOIN resources r ON r.id = ra.resource_id
+             INNER JOIN students s ON s.id = ra.student_id AND s.teacher_id = ra.teacher_id
+             WHERE ra.resource_id = ? AND ra.student_id = ? AND ra.teacher_id = ?
+               AND s.status <> \'inactive\'
+             LIMIT 1'
+        );
+        $reading->execute([$teacherId, $resourceId, $studentId, $teacherId]);
+        $resource = $reading->fetch();
+        if (!$resource) {
+            student_portal_response(['error' => 'That reading is no longer assigned to you.'], 404);
+        }
+
+        $resource['id'] = (int) $resource['id'];
+        $resource['words'] = (int) $resource['words'];
+        $resource['tags'] = json_decode((string) $resource['tags_json'], true) ?: [];
+        $resource['story'] = json_decode((string) ($resource['story_json'] ?? ''), true) ?: [];
+        unset($resource['tags_json'], $resource['story_json']);
+        student_portal_response(['resource' => $resource]);
+    }
+
+    assign_beginner_starter_if_needed($pdo, $teacherId, $studentId);
+
+    $statement = $pdo->prepare(
+        'SELECT DISTINCT r.id, r.title, r.author, r.genre, r.level, r.lexile,
+                r.words, r.description
+         FROM resource_assignments ra
+         INNER JOIN resources r ON r.id = ra.resource_id
+         INNER JOIN students s ON s.id = ra.student_id AND s.teacher_id = ra.teacher_id
+         WHERE ra.student_id = ? AND ra.teacher_id = ? AND s.status <> \'inactive\'
+         ORDER BY r.title'
+    );
+    $statement->execute([$studentId, $teacherId]);
+    $resources = $statement->fetchAll();
+
+    foreach ($resources as &$resource) {
+        $resource['id'] = (int) $resource['id'];
+        $resource['words'] = (int) $resource['words'];
+    }
+    unset($resource);
+
+    student_portal_response([
+        'student' => [
+            'id' => $studentId,
+            'name' => $student['name'],
+            'section' => $student['section_name'],
+        ],
+        'resources' => $resources,
+        'csrf_token' => csrf_token(),
+    ]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: GET, POST');
+    student_portal_response(['error' => 'Method not allowed.'], 405);
+}
+
+if (!csrf_token_is_valid($_POST['csrf_token'] ?? null)) {
+    student_portal_response(['error' => 'Your page expired. Refresh and try again.'], 403);
+}
+
+$action = (string) ($_POST['action'] ?? '');
+if (!in_array($action, ['start_reading', 'heartbeat', 'leave_reading', 'record_session'], true)) {
+    student_portal_response(['error' => 'Unknown reading action.'], 400);
+}
+
+$resourceId = filter_var($_POST['resource_id'] ?? null, FILTER_VALIDATE_INT);
+if (!$resourceId || $resourceId < 1) {
+    student_portal_response(['error' => 'Choose an assigned reading first.'], 422);
+}
+
+$assignment = $pdo->prepare(
+    'SELECT r.title
+     FROM resource_assignments ra
+     INNER JOIN resources r ON r.id = ra.resource_id
+     INNER JOIN students s ON s.id = ra.student_id AND s.teacher_id = ra.teacher_id
+     WHERE ra.resource_id = ? AND ra.student_id = ? AND ra.teacher_id = ?
+       AND s.status <> \'inactive\'
+     LIMIT 1'
+);
+$assignment->execute([$resourceId, $studentId, $teacherId]);
+$book = $assignment->fetchColumn();
+if (!is_string($book)) {
+    student_portal_response(['error' => 'That reading is no longer assigned to you.'], 403);
+}
+
+if ($action === 'start_reading') {
+    $start = $pdo->prepare(
+        'INSERT INTO student_reading_activity
+         (student_id, teacher_id, section_id, resource_id, status, started_at, updated_at, completed_at)
+         VALUES (?, ?, ?, ?, \'reading\', NOW(), NOW(), NULL)
+         ON DUPLICATE KEY UPDATE
+           teacher_id = VALUES(teacher_id), section_id = VALUES(section_id),
+           resource_id = VALUES(resource_id), status = \'reading\',
+           started_at = NOW(), updated_at = NOW(), completed_at = NULL'
+    );
+    $start->execute([$studentId, $teacherId, $sectionId, $resourceId]);
+    student_portal_response(['ok' => true]);
+}
+
+if ($action === 'heartbeat') {
+    $heartbeat = $pdo->prepare(
+        'UPDATE student_reading_activity
+         SET updated_at = NOW()
+         WHERE student_id = ? AND teacher_id = ? AND resource_id = ? AND status = \'reading\''
+    );
+    $heartbeat->execute([$studentId, $teacherId, $resourceId]);
+    student_portal_response(['ok' => true]);
+}
+
+if ($action === 'leave_reading') {
+    $leave = $pdo->prepare(
+        'UPDATE student_reading_activity
+         SET status = \'left\', updated_at = NOW()
+         WHERE student_id = ? AND teacher_id = ? AND resource_id = ? AND status = \'reading\''
+    );
+    $leave->execute([$studentId, $teacherId, $resourceId]);
+    student_portal_response(['ok' => true]);
+}
+
+$wpm = min(65535, max(1, (int) ($_POST['wpm'] ?? 0)));
+$accuracy = min(100, max(0, (int) ($_POST['accuracy'] ?? 0)));
+$duration = min(4294967295, max(0, (int) ($_POST['duration_seconds'] ?? 0)));
+$trickyWords = mb_substr((string) ($_POST['tricky_words'] ?? ''), 0, 1000, 'UTF-8');
+
+try {
+    $pdo->beginTransaction();
+    $studentStatement = $pdo->prepare(
+        'SELECT wpm, accuracy, sessions_count, status
+         FROM students WHERE id = ? AND teacher_id = ? FOR UPDATE'
+    );
+    $studentStatement->execute([$studentId, $teacherId]);
+    $studentRecord = $studentStatement->fetch();
+    if (!$studentRecord || $studentRecord['status'] === 'inactive') {
+        $pdo->rollBack();
+        student_portal_response(['error' => 'This student account is inactive.'], 403);
+    }
+
+    $insert = $pdo->prepare(
+        'INSERT INTO reading_sessions
+         (teacher_id, student_id, book, wpm, accuracy, duration_seconds, tricky_words)
+         VALUES (?, ?, ?, ?, ?, ?, ?)'
+    );
+    $insert->execute([$teacherId, $studentId, $book, $wpm, $accuracy, $duration, $trickyWords]);
+    $sessionId = (int) $pdo->lastInsertId();
+
+    $newCount = (int) $studentRecord['sessions_count'] + 1;
+    $newWpm = (int) round(
+        (((int) $studentRecord['wpm'] * (int) $studentRecord['sessions_count']) + $wpm) / $newCount
+    );
+    $newAccuracy = (int) round(
+        (((int) $studentRecord['accuracy'] * (int) $studentRecord['sessions_count']) + $accuracy) / $newCount
+    );
+    $update = $pdo->prepare(
+        'UPDATE students
+         SET wpm = ?, accuracy = ?, sessions_count = ?,
+             sessions_this_week = sessions_this_week + 1,
+             last_active = NOW(), status = ?
+         WHERE id = ? AND teacher_id = ?'
+    );
+    $update->execute([
+        $newWpm,
+        $newAccuracy,
+        $newCount,
+        $newAccuracy < 82 ? 'support' : 'ontrack',
+        $studentId,
+        $teacherId,
+    ]);
+    $activity = $pdo->prepare(
+        'INSERT INTO student_reading_activity
+         (student_id, teacher_id, section_id, resource_id, status, started_at, updated_at, completed_at)
+         VALUES (?, ?, ?, ?, \'completed\', NOW(), NOW(), NOW())
+         ON DUPLICATE KEY UPDATE
+           teacher_id = VALUES(teacher_id), section_id = VALUES(section_id),
+           resource_id = VALUES(resource_id), status = \'completed\',
+           updated_at = NOW(), completed_at = NOW()'
+    );
+    $activity->execute([$studentId, $teacherId, $sectionId, $resourceId]);
+    $pdo->commit();
+
+    student_portal_response(['ok' => true, 'session_id' => $sessionId]);
+} catch (Throwable $exception) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    error_log('Student portal session save failed: ' . $exception->getMessage());
+    student_portal_response(['error' => 'Unable to save your reading yet. Please try again.'], 500);
+}

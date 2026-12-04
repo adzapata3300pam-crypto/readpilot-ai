@@ -125,7 +125,6 @@ $greet = '👋 Hello, ' . htmlspecialchars($currentUser['full_name'], ENT_QUOTES
         </div>
         <button class="teacher-logout-btn" id="sidebarLogoutBtn" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></button>
       </div>
-      <div class="quote">"Good access control is what lets every teacher trust the system." <span class="heart">♥</span></div>
     </div>
   </aside>
 

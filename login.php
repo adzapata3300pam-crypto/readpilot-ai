@@ -291,8 +291,8 @@ if (!is_array($requestDraft)) {
       <!-- ---------- LOG IN VIEW ---------- -->
       <div class="form-view active" id="view-login">
         <div class="auth-heading">
-          <h1>Welcome <span class="accent">back.</span></h1>
-          <p>Sign in to your classroom dashboard</p>
+          <h1>Welcome to <span class="accent">ReadPilot!</span></h1>
+          <p>Sign in to get started</p>
         </div>
         <div class="divider-row">
           <div class="line"></div><span>Sign in with email</span><div class="line"></div>

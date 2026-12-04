@@ -16,14 +16,16 @@
      bolted-on feature.
      ===================================================================== */
   :root{
-    --stage-bg-1: #163828;
-    --stage-bg-2: #0c2016;
-    --stage-card: #1c3d2b;
+    --stage-bg-1: #202225;
+    --stage-bg-2: #191b1e;
+    --stage-card: #24272a;
     --accent: #8fd67c;
     --accent-strong: #6fbf5a;
     --ink: #f3faf5;
-    --muted: #a9c9b8;
-    --line: rgba(255,255,255,0.10);
+    --muted: #b2b6bb;
+    --line: rgba(255,255,255,0.14);
+    --stage-glow-1: rgba(255,255,255,0.035);
+    --stage-glow-2: rgba(255,255,255,0.025);
     --red: #ea5d5d;
     --chip-bg: rgba(255,255,255,0.07);
     --chip-bg-hover: rgba(255,255,255,0.14);
@@ -39,6 +41,8 @@
     --ink: #16281c;
     --muted: #5c7266;
     --line: rgba(22,40,29,0.12);
+    --stage-glow-1: rgba(143,214,124,0.10);
+    --stage-glow-2: rgba(79,163,184,0.10);
     --red: #c94336;
     --chip-bg: rgba(22,40,29,0.05);
     --chip-bg-hover: rgba(22,40,29,0.10);
@@ -46,12 +50,13 @@
     --on-accent: #ffffff;
   }
   *{box-sizing:border-box;}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
   html,body{
     margin:0;height:100%;
     font-family:'Nunito', sans-serif;
     background:
-      radial-gradient(1200px 600px at 15% -10%, rgba(143,214,124,0.10), transparent 60%),
-      radial-gradient(900px 500px at 100% 110%, rgba(79,163,184,0.10), transparent 60%),
+      radial-gradient(1200px 600px at 15% -10%, var(--stage-glow-1), transparent 60%),
+      radial-gradient(900px 500px at 100% 110%, var(--stage-glow-2), transparent 60%),
       linear-gradient(160deg, var(--stage-bg-1) 0%, var(--stage-bg-2) 100%);
     color:var(--ink);
     overflow:hidden;
@@ -73,7 +78,7 @@
 
   .theme-toggle{
     display:flex;align-items:center;justify-content:center;
-    width:38px;height:38px;border-radius:50%;
+    width:44px;height:44px;border-radius:50%;
     background:var(--chip-bg);border:1px solid var(--line);color:var(--ink);
     cursor:pointer;font-family:inherit;flex-shrink:0;
     transition:background .15s ease, transform .25s ease;
@@ -84,7 +89,7 @@
   .teacher-chip, .exit-btn{
     display:flex;align-items:center;gap:6px;
     background:var(--chip-bg);border:1px solid var(--line);color:var(--ink);
-    padding:8px 16px;border-radius:20px;font-size:12.5px;font-weight:800;
+    min-height:44px;padding:8px 16px;border-radius:20px;font-size:12.5px;font-weight:800;
     cursor:pointer;text-decoration:none;font-family:inherit;
   }
   .teacher-chip:hover, .exit-btn:hover{background:var(--chip-bg-hover);}
@@ -120,7 +125,7 @@
     width:100%;
     background:var(--stage-card);
     border:1px solid var(--line);
-    border-radius:24px;
+    border-radius:28px;
     padding:30px 26px;
     animation:cardIn .35s cubic-bezier(.2,.9,.25,1.15);
   }
@@ -129,26 +134,27 @@
     to{opacity:1;transform:translateY(0) scale(1);}
   }
   .q-prompt{
-    font-family:'Poppins',sans-serif;font-weight:700;font-size:18px;
+    font-family:'Poppins',sans-serif;font-weight:700;font-size:20px;
     line-height:1.5;color:var(--ink);margin-bottom:22px;
   }
   .q-options{display:flex;flex-direction:column;gap:10px;}
   .q-option{
     display:flex;align-items:center;gap:12px;
     background:var(--chip-bg);border:1.5px solid var(--line);
-    border-radius:14px;padding:13px 16px;
+    min-height:58px;border-radius:16px;padding:15px 18px;
     cursor:pointer;text-align:left;font-family:'Nunito',sans-serif;
-    font-size:14.5px;font-weight:700;color:var(--ink);
+    font-size:16px;font-weight:700;color:var(--ink);
     transition:background .15s ease, border-color .15s ease, transform .1s ease;
   }
   .q-option:hover:not(:disabled){background:var(--chip-bg-hover);border-color:var(--accent);}
   .q-option:active:not(:disabled){transform:scale(.99);}
   .q-option:disabled{cursor:default;}
+  .q-option:focus-visible,.q-next:focus-visible,.qr-btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
   .q-option .opt-badge{
-    flex-shrink:0;width:26px;height:26px;border-radius:50%;
+    flex-shrink:0;width:30px;height:30px;border-radius:50%;
     background:rgba(255,255,255,0.08);
     display:flex;align-items:center;justify-content:center;
-    font-family:'Poppins',sans-serif;font-weight:800;font-size:12px;color:var(--muted);
+    font-family:'Poppins',sans-serif;font-weight:800;font-size:13px;color:var(--muted);
   }
   .q-option.correct{background:rgba(143,214,124,0.16);border-color:var(--accent);}
   .q-option.correct .opt-badge{background:var(--accent-strong);color:var(--on-accent);}
@@ -170,8 +176,8 @@
   .q-next{
     display:none;margin-top:18px;width:100%;
     background:var(--accent-strong);border:none;color:var(--on-accent);
-    font-family:'Poppins',sans-serif;font-weight:800;font-size:14px;
-    padding:14px;border-radius:14px;cursor:pointer;
+    font-family:'Poppins',sans-serif;font-weight:800;font-size:15px;
+    min-height:52px;padding:14px;border-radius:16px;cursor:pointer;
   }
   .q-next.show{display:block;}
   .q-next:hover{background:var(--accent);}
@@ -670,7 +676,7 @@
       <div class="q-card">
         <div class="q-prompt">${escapeHtml(q.prompt)}</div>
         <div class="q-options">${optionsHtml}</div>
-        <div class="q-feedback" id="qFeedback"></div>
+        <div class="q-feedback" id="qFeedback" role="status" aria-live="polite"></div>
         <button class="q-next" id="qNext">${qIndex === total - 1 ? 'See Results' : 'Next Question'} <i class='bx bx-right-arrow-alt'></i></button>
       </div>
     `;
@@ -695,7 +701,7 @@
 
     const fb = document.getElementById('qFeedback');
     fb.classList.add('show', correct ? 'right' : 'wrong');
-    fb.innerHTML = `<span class="verdict">${correct ? '\u2713 Correct!' : '\u2717 Not quite'}</span>${escapeHtml(q.explanation || '')}`;
+    fb.innerHTML = `<span class="verdict">${correct ? '\u2713 You got it!' : '\u2717 Nice try, keep going!'}</span>${escapeHtml(q.explanation || '')}`;
 
     scoreChipEl.textContent = `Score: ${score} / ${qIndex + 1}`;
     document.getElementById('qNext').classList.add('show');

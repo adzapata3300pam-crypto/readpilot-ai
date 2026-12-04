@@ -341,7 +341,6 @@ $avatarColor = $student['color'] ?: '#6fbf5a';
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 

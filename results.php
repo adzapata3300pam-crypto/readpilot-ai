@@ -1,4 +1,8 @@
-<?php require_once __DIR__ . '/auth-guard.php'; require_teacher(); ?>
+<?php
+require_once __DIR__ . '/auth-guard.php';
+require_reader();
+$studentMode = current_student() !== null;
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -20,14 +24,16 @@
      of the reading session.
      ===================================================================== */
   :root{
-    --stage-bg-1: #163828;
-    --stage-bg-2: #0c2016;
-    --stage-card: #1c3d2b;
+    --stage-bg-1: #202225;
+    --stage-bg-2: #191b1e;
+    --stage-card: #24272a;
     --accent: #8fd67c;
     --accent-strong: #6fbf5a;
     --ink: #f3faf5;
-    --muted: #a9c9b8;
-    --line: rgba(255,255,255,0.10);
+    --muted: #b2b6bb;
+    --line: rgba(255,255,255,0.14);
+    --stage-glow-1: rgba(255,255,255,0.035);
+    --stage-glow-2: rgba(255,255,255,0.025);
     --red: #ea5d5d;
     --chip-bg: rgba(255,255,255,0.07);
     --chip-bg-hover: rgba(255,255,255,0.14);
@@ -43,6 +49,8 @@
     --ink: #16281c;
     --muted: #5c7266;
     --line: rgba(22,40,29,0.12);
+    --stage-glow-1: rgba(143,214,124,0.10);
+    --stage-glow-2: rgba(79,163,184,0.10);
     --red: #c94336;
     --chip-bg: rgba(22,40,29,0.05);
     --chip-bg-hover: rgba(22,40,29,0.10);
@@ -50,12 +58,13 @@
     --on-accent: #ffffff;
   }
   *{box-sizing:border-box;}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
   html,body{
     margin:0;height:100%;
     font-family:'Nunito', sans-serif;
     background:
-      radial-gradient(1200px 600px at 15% -10%, rgba(143,214,124,0.10), transparent 60%),
-      radial-gradient(900px 500px at 100% 110%, rgba(79,163,184,0.10), transparent 60%),
+      radial-gradient(1200px 600px at 15% -10%, var(--stage-glow-1), transparent 60%),
+      radial-gradient(900px 500px at 100% 110%, var(--stage-glow-2), transparent 60%),
       linear-gradient(160deg, var(--stage-bg-1) 0%, var(--stage-bg-2) 100%);
     color:var(--ink);
     overflow:hidden;
@@ -133,21 +142,21 @@
   .brand span{font-family:'Poppins',sans-serif;font-weight:700;font-size:17px;color:var(--ink);}
   .top-actions{display:flex;align-items:center;gap:12px;}
   .theme-toggle, .exit-btn{
-    display:flex;align-items:center;justify-content:center;gap:6px;
+    min-height:48px;display:flex;align-items:center;justify-content:center;gap:6px;
     background:var(--stage-card);border:1px solid var(--line);color:var(--ink);
     cursor:pointer;font-family:'Nunito',sans-serif;font-weight:800;font-size:12.5px;
     box-shadow:0 6px 18px rgba(0,0,0,0.18);
   }
-  .theme-toggle{width:38px;height:38px;border-radius:50%;}
+  .theme-toggle{width:44px;height:44px;border-radius:50%;}
   .theme-toggle .bx{font-size:18px;}
   .theme-toggle:hover{background:var(--chip-bg-hover);}
-  .exit-btn{padding:8px 16px;border-radius:20px;text-decoration:none;}
+  .exit-btn{min-height:44px;padding:8px 16px;border-radius:20px;text-decoration:none;}
   .exit-btn:hover{background:var(--chip-bg-hover);}
   .exit-btn .bx{font-size:14px;}
 
   .results-overlay{
     position:fixed;inset:0;z-index:10;
-    background:rgba(6,14,9,0.42);
+    background:rgba(10,12,14,0.55);
     display:flex;align-items:center;justify-content:center;
     padding:24px;
   }
@@ -155,10 +164,10 @@
 
   .results-card{
     position:relative;
-    width:100%;max-width:440px;
+    width:100%;max-width:460px;
     background:var(--stage-card);
     border:1px solid var(--line);
-    border-radius:26px;
+    border-radius:28px;
     padding:38px 30px 28px;
     text-align:center;
     box-shadow:0 30px 70px rgba(0,0,0,0.45);
@@ -252,7 +261,7 @@
   .res-btn{
     display:flex;align-items:center;justify-content:center;gap:7px;
     font-family:'Poppins',sans-serif;font-weight:700;font-size:13.5px;
-    padding:13px 10px;border-radius:14px;cursor:pointer;
+    min-height:48px;padding:13px 10px;border-radius:16px;cursor:pointer;
     text-decoration:none;border:1px solid var(--line);
   }
   .res-btn.secondary{background:var(--chip-bg);color:var(--ink);}
@@ -341,6 +350,7 @@
 
       <div class="tricky-box" id="trickyBox"></div>
 
+      <?php if (!$studentMode): ?>
       <div class="ai-eval-box" id="aiEvalBox">
         <div class="ai-eval-head">
           <div class="ai-eval-title"><i class='bx bxs-brain'></i> AI Session Assessment</div>
@@ -349,17 +359,23 @@
         <p class="ai-eval-text" id="aiEvalNarrative">Analyzing oral fluency and pronunciation patterns…</p>
         <div class="ai-eval-tags" id="aiEvalTags"></div>
       </div>
+      <?php endif; ?>
 
       <div class="results-actions">
         <button class="res-btn secondary" id="readAgainBtn"><i class='bx bx-refresh'></i> Read Again</button>
+        <?php if ($studentMode): ?>
+        <a class="res-btn primary" href="student-home.php"><i class='bx bx-book-open'></i> My Readings</a>
+        <?php else: ?>
         <a class="res-btn secondary" id="quizBtn" href="quiz.php"><i class='bx bx-brain'></i> Take Quiz</a>
         <a class="res-btn primary" id="progressBtn" href="reports.php"><i class='bx bx-bar-chart-alt-2'></i> Reports</a>
+        <?php endif; ?>
       </div>
     </div>
   </div>
 
 
 <script>
+  const IS_STUDENT_RESULT = <?= $studentMode ? 'true' : 'false' ?>;
   /* =====================================================================
      Theme — shares the same 'readpilot-theme' key as reading.php so the
      two pages always render in sync, light or dark.
@@ -500,7 +516,7 @@
   }
 
   // Fetch AI Evaluation for current session
-  if (currentSessionId) {
+  if (currentSessionId && !IS_STUDENT_RESULT) {
     const aiBox = document.getElementById('aiEvalBox');
     const aiBadge = document.getElementById('aiEvalBadge');
     const aiNarrative = document.getElementById('aiEvalNarrative');

@@ -8,6 +8,10 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+
 function current_user(): ?array
 {
     static $loaded = false;
@@ -37,6 +41,48 @@ function current_user(): ?array
     return $user;
 }
 
+function current_student(): ?array
+{
+    static $loaded = false;
+    static $student = null;
+
+    if ($loaded) {
+        return $student;
+    }
+
+    $loaded = true;
+    if (!empty($_SESSION['readpilot_user'])) {
+        return null;
+    }
+
+    $sessionStudent = $_SESSION['readpilot_student'] ?? null;
+    if (!is_array($sessionStudent) || empty($sessionStudent['id']) || empty($sessionStudent['classroom_id'])) {
+        return null;
+    }
+
+    $statement = db()->prepare(
+        'SELECT s.id, s.teacher_id, s.section_id, s.name, s.status,
+                sec.name AS section_name
+         FROM students s
+         INNER JOIN sections sec ON sec.id = s.section_id AND sec.teacher_id = s.teacher_id
+         INNER JOIN classroom_access_codes c
+           ON c.id = ? AND c.teacher_id = s.teacher_id AND c.section_id = s.section_id
+         INNER JOIN users u ON u.id = c.teacher_id AND u.status = \'active\'
+         WHERE s.id = ? AND s.status <> \'inactive\'
+           AND c.expires_at > NOW()
+         LIMIT 1'
+    );
+    $statement->execute([(int) $sessionStudent['classroom_id'], (int) $sessionStudent['id']]);
+    $student = $statement->fetch() ?: null;
+
+    if (!$student) {
+        unset($_SESSION['readpilot_student']);
+        return null;
+    }
+
+    return $student;
+}
+
 function csrf_token(): string
 {
     if (!isset($_SESSION['readpilot_csrf_token'])) {
@@ -63,6 +109,25 @@ function require_role(string $role): void
 function require_teacher(): void
 {
     require_role('teacher');
+}
+
+function require_student(): void
+{
+    if (!current_student()) {
+        header('Location: student-join.php');
+        exit;
+    }
+}
+
+function require_reader(): void
+{
+    $user = current_user();
+    if (($user['role'] ?? '') === 'teacher' || current_student()) {
+        return;
+    }
+
+    header('Location: login.php');
+    exit;
 }
 
 function require_admin(): void

@@ -52,6 +52,42 @@
   .name-edit-form .name-save{background:var(--green);color:#fff;}
   .name-edit-form .name-save:disabled{opacity:.6;cursor:wait;}
   .name-edit-form .name-cancel{background:var(--bg);color:var(--muted);}
+  .student-section-move{display:flex;align-items:flex-end;gap:9px;margin:0 0 16px;}
+  .student-section-move .form-row{flex:1;margin:0;}
+  .student-section-move .btn-secondary{white-space:nowrap;}
+  .student-delete-action{margin-top:5px;}
+  .section-title-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+  .section-back-btn{display:inline-flex;align-items:center;gap:4px;padding:3px 4px;border:0;border-radius:4px;background:transparent;color:var(--muted);box-shadow:none;font-size:12px;font-weight:700;}
+  .section-back-btn:hover{background:transparent;color:var(--green-dark);transform:none;}
+  .section-back-btn .bx{font-size:15px;}
+  #sectionSelect + .cs-trigger{display:none;}
+
+  /* Keep the decorative sidebar planes from covering the nav links */
+  .pixel-plane{pointer-events:none;z-index:0;}
+  .sidebar nav, .sidebar .logo-row, .sidebar .teacher-card{position:relative;z-index:1;}
+
+  /* Error toast */
+  .toast.error{background:#8f2d2d;}
+  .toast.error i{color:#ffd4d4;}
+  .import-divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--muted);font-size:12px;font-weight:800;}
+  .import-divider:before,.import-divider:after{content:"";height:1px;flex:1;background:var(--border);}
+  .spreadsheet-import{padding-top:2px;}
+  .spreadsheet-import h3{margin:0 0 5px;color:var(--ink);font:700 15px Poppins,sans-serif;}
+  .spreadsheet-import .import-help{margin:0 0 14px;color:var(--muted);font-size:12px;line-height:1.55;}
+  .import-template{display:inline-flex;align-items:center;gap:5px;margin:0 0 14px;color:var(--green-dark);font-size:12px;font-weight:800;}
+  .import-status{margin-top:12px;color:var(--red);font-size:12px;font-weight:800;line-height:1.5;}
+  .spreadsheet-import .btn-primary:disabled{opacity:.65;cursor:wait;}
+  .bulk-delete-modal{max-width:620px;}
+  .bulk-delete-help{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.5;}
+  .bulk-delete-list{display:grid;gap:7px;max-height:42vh;overflow-y:auto;margin:8px 0;padding-right:4px;}
+  .bulk-delete-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);cursor:pointer;}
+  .bulk-delete-row input,.bulk-delete-select-all input{width:18px;height:18px;accent-color:var(--green);flex:0 0 auto;}
+  .bulk-delete-row span{display:grid;gap:2px;min-width:0;}
+  .bulk-delete-row small{color:var(--muted);font-size:11px;}
+  .bulk-delete-row.is-protected{opacity:.7;cursor:not-allowed;}
+  .bulk-delete-select-all{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:13px;font-weight:800;}
+  .bulk-delete-count{color:var(--muted);font-size:12px;font-weight:800;}
+  .bulk-delete-status{min-height:18px;margin-top:8px;color:var(--red);font-size:12px;font-weight:800;line-height:1.45;}
 </style>
 </head>
 <body>
@@ -125,7 +161,6 @@
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 
@@ -133,7 +168,10 @@
   <main class="main">
     <div class="topbar">
       <div class="title-block">
-        <h1>Sections</h1>
+        <div class="section-title-row">
+          <button class="btn-secondary section-back-btn" id="backToSectionsTitleBtn" type="button" aria-label="Back to sections" style="display:none;"><i class='bx bx-arrow-back'></i>Back</button>
+          <h1 id="sectionsPageTitle">Sections</h1>
+        </div>
         <div class="greet" id="greetLine">Choose a section to manage its students and reading records.</div>
       </div>
       <div class="topbar-actions">
@@ -143,28 +181,33 @@
         </div>
         <button class="btn-new" id="addStudentBtn" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          Add Student
+          <span id="addActionLabel">Add Student</span>
         </button>
+        <a class="btn-new" href="classroom-admin.php" style="text-decoration:none;display:inline-flex;align-items:center;gap:7px;">
+          <i class='bx bx-id-card'></i> Create Student Access
+        </a>
       </div>
     </div>
 
-    <div class="controls">
+    <div class="controls" id="sectionControls" style="display:none;">
       <div class="tabs" id="filterTabs">
         <div class="tab active" data-filter="all">All</div>
         <div class="tab" data-filter="ontrack">On Track</div>
         <div class="tab" data-filter="support">Needs Support</div>
         <div class="tab" data-filter="new">New</div>
       </div>
-      <div style="display:flex;align-items:center;gap:14px;">
+      <div id="sectionToolbarActions" style="display:none;align-items:center;gap:14px;">
+        <button class="btn-secondary" id="selectStudentsToDeleteBtn" type="button" disabled><i class='bx bx-trash'></i>Select to delete</button>
         <span class="results-count" id="resultsCount"></span>
         <select class="sort-select" id="sectionSelect" aria-label="Filter by section"></select>
-        <button class="btn-secondary section-edit-btn" id="backToSectionsBtn" type="button" title="Back to sections" aria-label="Back to sections" style="display:none;"><i class='bx bx-grid-alt'></i></button>
         <button class="btn-secondary section-edit-btn" id="editSectionsBtn" type="button" title="Edit section names" aria-label="Edit section names"><i class='bx bx-edit-alt'></i></button>
         <button class="btn-secondary section-edit-btn" id="addSectionBtn" type="button" title="Add a section" aria-label="Add a section"><i class='bx bx-plus'></i></button>
       </div>
     </div>
 
-    <div class="students-grid" id="studentsGrid"></div>
+    <div class="students-grid" id="studentsGrid">
+      <div class="empty-state"><i class='bx bx-loader-alt bx-spin'></i><b>Loading your sections…</b></div>
+    </div>
 
     <div class="tip">
       <div class="tip-icon">
@@ -219,6 +262,35 @@
     <div class="modal" id="detailModal"></div>
   </div>
 
+  <!-- ================= BULK DELETE STUDENTS MODAL ================= -->
+  <div class="overlay" id="bulkDeleteOverlay">
+    <div class="modal bulk-delete-modal">
+      <button class="modal-close" id="bulkDeleteCloseBtn" type="button" aria-label="Close delete students dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <div class="modal-head">
+        <div class="modal-avatar" style="background:var(--red);"><i class='bx bx-trash'></i></div>
+        <div>
+          <h2>Select Students to Delete</h2>
+          <div class="sub">Choose one or more students from your roster</div>
+        </div>
+      </div>
+      <p class="bulk-delete-help">Students with reading, quiz, resource, activity, or access records are protected and cannot be permanently deleted.</p>
+      <div class="form-row">
+        <label for="bulkDeleteSearch">Find students</label>
+        <input type="search" id="bulkDeleteSearch" placeholder="Search by student or section">
+      </div>
+      <label class="bulk-delete-select-all"><input type="checkbox" id="bulkDeleteSelectAll">Select all deletable students shown</label>
+      <div class="bulk-delete-list" id="bulkDeleteList"></div>
+      <div class="bulk-delete-count" id="bulkDeleteCount">0 selected</div>
+      <div class="bulk-delete-status" id="bulkDeleteStatus" role="alert" aria-live="polite"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="bulkDeleteCancelBtn">Cancel</button>
+        <button type="button" class="btn-primary" id="bulkDeleteSubmitBtn" disabled><i class='bx bx-trash'></i>Delete selected</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= ADD STUDENT MODAL ================= -->
   <div class="overlay" id="addOverlay">
     <div class="modal">
@@ -259,6 +331,25 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             Add Student
           </button>
+        </div>
+      </form>
+      <div class="import-divider"><span>Or add several students</span></div>
+      <form id="studentImportForm" class="spreadsheet-import" enctype="multipart/form-data">
+        <h3>Import from a spreadsheet</h3>
+        <p class="import-help">Upload an Excel workbook (.xlsx) or CSV. ReadPilot reads the first worksheet, recognizes common student-name headings, combines separate first and last name columns, and can try to find names when the heading is missing. It can read side-by-side lists such as Boys/Girls and skip their row numbers and headings. A <b>Section</b> column is optional; blank sections use the default below.</p>
+        <a class="import-template" id="downloadStudentTemplate" href="#"><i class='bx bx-download'></i>Download a blank template</a>
+        <div class="form-row">
+          <label for="importDefaultSection">Default section for blank rows</label>
+          <select class="sort-select" id="importDefaultSection" name="default_section_id" required></select>
+        </div>
+        <div class="form-row">
+          <label for="studentSpreadsheet">Excel or CSV file</label>
+          <input type="file" id="studentSpreadsheet" name="student_file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" required>
+        </div>
+        <div class="import-status" id="studentImportStatus" role="alert" aria-live="polite"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="importCancelBtn">Cancel</button>
+          <button type="submit" class="btn-primary" id="importSubmitBtn"><i class='bx bx-upload'></i>Import Students</button>
         </div>
       </form>
     </div>
@@ -328,6 +419,8 @@
     let searchTerm = '';
     let sectionFilter = 'all';
     let selectedColor = COLORS[0].hex;
+    let bulkDeleteSearchTerm = '';
+    let bulkDeleteSelectedIds = new Set();
 
     // ============================================================
     // Helpers
@@ -349,16 +442,34 @@
       if(accuracy>=80) return 'var(--orange)';
       return 'var(--red)';
     }
-    function showToast(msg){
+    function showToast(msg, isError){
       const t = document.getElementById('toast');
       document.getElementById('toastMsg').textContent = msg;
+      t.classList.toggle('error', !!isError);
+      const icon = t.querySelector('i');
+      if(icon) icon.className = isError ? 'bx bx-error-circle' : 'bx bx-check-circle';
       t.classList.add('show');
       clearTimeout(window.__toastTimer);
-      window.__toastTimer = setTimeout(()=>t.classList.remove('show'), 2800);
+      window.__toastTimer = setTimeout(()=>t.classList.remove('show'), isError ? 5000 : 2800);
+    }
+    function showError(error){
+      showToast(error && error.message ? error.message : 'Something went wrong', true);
     }
 
     function saveStudents(){
       // Roster mutations are persisted through student-api.php.
+    }
+
+    // Reads a response as text first so a PHP warning/fatal (HTML) produces a
+    // readable error instead of "Unexpected token '<' ... is not valid JSON".
+    async function parseJson(response){
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch (e) {
+        console.error('student-api.php returned non-JSON (HTTP ' + response.status + '):', text);
+        throw new Error('The server sent an unexpected response (HTTP ' + response.status + '). Check the PHP error log.');
+      }
     }
 
     async function databaseRequest(data){
@@ -367,31 +478,117 @@
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: new URLSearchParams(data)
       });
-      const result = await response.json();
+      const result = await parseJson(response);
       if (!response.ok) throw new Error(result.error || 'Unable to save student data');
       return result;
+    }
+
+    function getBulkDeleteVisibleStudents(){
+      const query = bulkDeleteSearchTerm.trim().toLowerCase();
+      return students.filter(student=>!query
+        || String(student.name || '').toLowerCase().includes(query)
+        || String(student.section || '').toLowerCase().includes(query));
+    }
+
+    function renderBulkDeleteList(){
+      const list = document.getElementById('bulkDeleteList');
+      const visibleStudents = getBulkDeleteVisibleStudents();
+      const deletableStudents = visibleStudents.filter(student=>student.canDelete);
+      if(!visibleStudents.length){
+        list.innerHTML = '<div class="no-log">No students match your search.</div>';
+      }else{
+        list.innerHTML = visibleStudents.map(student=>{
+          const studentId = Number(student.id);
+          const isDeletable = !!student.canDelete;
+          return `<label class="bulk-delete-row ${isDeletable?'':'is-protected'}">
+            <input type="checkbox" class="bulk-delete-student" data-student-id="${studentId}" ${bulkDeleteSelectedIds.has(studentId)?'checked':''} ${isDeletable?'':'disabled'}>
+            <span><b>${escapeHtml(student.name)}</b><small>${escapeHtml(student.section)}${isDeletable?'':' · Records must be preserved'}</small></span>
+          </label>`;
+        }).join('');
+      }
+
+      list.querySelectorAll('.bulk-delete-student').forEach(checkbox=>{
+        checkbox.addEventListener('change', ()=>{
+          const studentId = Number(checkbox.dataset.studentId);
+          if(checkbox.checked) bulkDeleteSelectedIds.add(studentId);
+          else bulkDeleteSelectedIds.delete(studentId);
+          renderBulkDeleteList();
+        });
+      });
+
+      const allSelected = deletableStudents.length > 0
+        && deletableStudents.every(student=>bulkDeleteSelectedIds.has(Number(student.id)));
+      const selectedVisibleCount = deletableStudents.filter(student=>bulkDeleteSelectedIds.has(Number(student.id))).length;
+      const selectAll = document.getElementById('bulkDeleteSelectAll');
+      selectAll.checked = allSelected;
+      selectAll.indeterminate = selectedVisibleCount > 0 && !allSelected;
+      selectAll.disabled = deletableStudents.length === 0;
+      const selectedCount = bulkDeleteSelectedIds.size;
+      document.getElementById('bulkDeleteCount').textContent = `${selectedCount} selected`;
+      document.getElementById('bulkDeleteSubmitBtn').disabled = selectedCount === 0;
+      document.getElementById('bulkDeleteSubmitBtn').innerHTML = `<i class='bx bx-trash'></i>Delete selected${selectedCount ? ` (${selectedCount})` : ''}`;
+    }
+
+    function openBulkDeleteModal(){
+      bulkDeleteSearchTerm = '';
+      bulkDeleteSelectedIds.clear();
+      document.getElementById('bulkDeleteSearch').value = '';
+      document.getElementById('bulkDeleteStatus').textContent = '';
+      document.getElementById('bulkDeleteOverlay').classList.add('open');
+      renderBulkDeleteList();
+    }
+
+    function closeBulkDeleteModal(){
+      document.getElementById('bulkDeleteOverlay').classList.remove('open');
+      bulkDeleteSelectedIds.clear();
     }
 
     async function loadDatabaseRoster(){
       document.getElementById('addStudentBtn').disabled = true;
       const response = await fetch('student-api.php');
-      const result = await response.json();
+      const result = await parseJson(response);
       if (!response.ok) throw new Error(result.error || 'Unable to load students');
       if (!Array.isArray(result.sections) || !Array.isArray(result.students)) throw new Error('Student data is incomplete');
       sectionIds = {};
       result.sections.forEach(section => { sectionIds[section.name] = section.id; });
       sectionNames = result.sections.map(section => section.name);
       students = result.students;
+      const currentStudentIds = new Set(students.map(student=>Number(student.id)));
+      bulkDeleteSelectedIds = new Set([...bulkDeleteSelectedIds].filter(id=>currentStudentIds.has(id)));
       document.getElementById('addStudentBtn').disabled = sectionNames.length === 0;
+      document.getElementById('selectStudentsToDeleteBtn').disabled = students.length === 0;
       renderSectionOptions();
       renderAll();
+    }
+
+    function reloadRoster(){
+      return loadDatabaseRoster().catch(error=>{ showError(error); showLoadError(error.message); });
+    }
+
+    function showLoadError(msg){
+      document.getElementById('resultsCount').textContent = '';
+      document.getElementById('filterTabs').style.display = 'none';
+      document.getElementById('sectionSelect').style.display = 'none';
+      document.getElementById('studentsGrid').innerHTML = `
+        <div class="empty-state">
+          <i class='bx bx-error-circle' style="color:var(--red)"></i>
+          <b>Couldn't load your sections</b>
+          ${escapeHtml(msg)}<br><br>
+          <button class="btn-primary" type="button" id="retryLoadBtn" style="margin:0 auto;">Try again</button>
+        </div>`;
+      document.getElementById('retryLoadBtn').addEventListener('click', ()=>{
+        document.getElementById('studentsGrid').innerHTML = `<div class="empty-state"><i class='bx bx-loader-alt bx-spin'></i><b>Loading your sections…</b></div>`;
+        reloadRoster();
+      });
     }
 
     function renderSectionOptions(){
       const sectionSelect = document.getElementById('sectionSelect');
       const newSection = document.getElementById('newSection');
+      const importDefaultSection = document.getElementById('importDefaultSection');
       sectionSelect.innerHTML = '';
       newSection.innerHTML = '';
+      importDefaultSection.innerHTML = '';
 
       const allOption = document.createElement('option');
       allOption.value = 'all';
@@ -403,6 +600,11 @@
       placeholder.textContent = 'Choose a section';
       newSection.appendChild(placeholder);
 
+      const importPlaceholder = document.createElement('option');
+      importPlaceholder.value = '';
+      importPlaceholder.textContent = 'Choose a section';
+      importDefaultSection.appendChild(importPlaceholder);
+
       sectionNames.forEach(name=>{
         const filterOption = document.createElement('option');
         filterOption.value = name;
@@ -413,14 +615,23 @@
         newStudentOption.value = sectionIds[name] || '';
         newStudentOption.textContent = name;
         newSection.appendChild(newStudentOption);
+
+        const importOption = document.createElement('option');
+        importOption.value = sectionIds[name] || '';
+        importOption.textContent = name;
+        importDefaultSection.appendChild(importOption);
       });
+      const preferredSectionId = sectionFilter !== 'all' ? sectionIds[sectionFilter] : '';
+      newSection.value = preferredSectionId || '';
+      importDefaultSection.value = preferredSectionId || '';
       sectionSelect.value = sectionFilter;
       sectionSelect.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
     function openSectionsModal(){
       sectionNames.forEach((name,index)=>{
-        document.getElementById('sectionName'+index).value = name;
+        const input = document.getElementById('sectionName'+index);
+        if(input) input.value = name;
       });
       document.getElementById('sectionsOverlay').classList.add('open');
     }
@@ -431,13 +642,18 @@
     // ============================================================
     // Grid rendering
     // ============================================================
+    function setStatusFilter(filter){
+      activeFilter = filter;
+      document.querySelectorAll('#filterTabs .tab').forEach(tab=>tab.classList.toggle('active', tab.dataset.filter === filter));
+    }
+
     function getFilteredSorted(){
       let list = students.filter(s=>{
         if(activeFilter!=='all' && s.status!==activeFilter) return false;
         if(sectionFilter!=='all' && s.section!==sectionFilter) return false;
         if(searchTerm){
           const q = searchTerm.toLowerCase();
-          if(!s.name.toLowerCase().includes(q) && !s.book.toLowerCase().includes(q)) return false;
+          if(!s.name.toLowerCase().includes(q) && !(s.book || '').toLowerCase().includes(q)) return false;
         }
         return true;
       });
@@ -447,10 +663,41 @@
 
     function renderGrid(){
       const grid = document.getElementById('studentsGrid');
-      if(sectionFilter === 'all' && !searchTerm){
+      const viewingSection = sectionNames.includes(sectionFilter);
+      const viewingSectionsOverview = sectionFilter === 'all' && !searchTerm;
+      const viewingAllSections = sectionFilter === 'all';
+      document.getElementById('sectionControls').style.display = viewingSectionsOverview ? 'none' : 'flex';
+      document.getElementById('sectionToolbarActions').style.display = viewingAllSections ? 'none' : 'flex';
+      document.getElementById('selectStudentsToDeleteBtn').style.display = viewingSection ? 'none' : '';
+      document.getElementById('resultsCount').style.display = viewingSection ? 'none' : '';
+      document.getElementById('addActionLabel').textContent = viewingAllSections ? 'Add Section' : 'Add Student';
+      document.getElementById('addStudentBtn').disabled = !viewingAllSections && sectionNames.length === 0;
+      document.getElementById('sectionsPageTitle').textContent =
+        viewingSection ? sectionFilter : 'Sections';
+      const sectionStudentCount = viewingSection
+        ? students.filter(student=>student.section === sectionFilter).length
+        : 0;
+      document.getElementById('greetLine').textContent = viewingSection
+        ? `${sectionStudentCount} ${sectionStudentCount === 1 ? 'student' : 'students'}`
+        : 'Choose a section to manage its students and reading records.';
+      document.getElementById('backToSectionsTitleBtn').style.display = viewingSection ? 'inline-flex' : 'none';
+      document.querySelector('#filterTabs .tab[data-filter="all"]').style.display = viewingSection ? 'none' : '';
+      if(viewingSectionsOverview){
         document.getElementById('filterTabs').style.display = 'none';
         document.getElementById('sectionSelect').style.display = 'none';
         document.getElementById('sectionSelect').dataset.sectionOverview = 'true';
+
+        if(sectionNames.length === 0){
+          grid.innerHTML = `
+            <div class="empty-state">
+              <i class='bx bx-layer-plus'></i>
+              <b>No sections yet</b>
+              Click Add Section above to create your first section.
+            </div>`;
+          document.getElementById('resultsCount').textContent = '0 sections';
+          return;
+        }
+
         grid.innerHTML = sectionNames.map(name=>{
           const members = students.filter(student=>student.section === name);
           const active = members.filter(student=>student.status !== 'inactive').length;
@@ -459,27 +706,25 @@
           return `<div class="section-card" data-section="${escapeHtml(name)}">
             <div class="section-card-icon"><i class='bx bx-group'></i></div>
             <h2>${escapeHtml(name)}</h2>
-            <p>${members.length} ${members.length === 1 ? 'student' : 'students'} · ${active} active</p>
+            <p class="section-card-count">${members.length} ${members.length === 1 ? 'student' : 'students'}</p>
             <div class="section-card-stats"><div class="section-card-stat"><strong>${active}</strong><span>Active</span></div><div class="section-card-stat"><strong>${support}</strong><span>Support</span></div></div>
             <div class="section-card-progress"><span style="width:${activePercent}%"></span></div>
             <div class="section-card-foot"><span>${support ? support + ' need support' : 'All on track'}</span><span>Open section <i class='bx bx-right-arrow-alt'></i></span></div>
           </div>`;
         }).join('');
         document.getElementById('resultsCount').textContent = sectionNames.length + (sectionNames.length === 1 ? ' section' : ' sections');
-        document.getElementById('backToSectionsBtn').style.display = 'none';
         grid.querySelectorAll('.section-card').forEach(card=>card.addEventListener('click', ()=>{
           sectionFilter = card.dataset.section;
+          setStatusFilter('all');
           document.getElementById('sectionSelect').value = sectionFilter;
-          document.getElementById('backToSectionsBtn').style.display = 'inline-flex';
           history.pushState({section: sectionFilter}, '', '#section=' + encodeURIComponent(sectionFilter));
           renderGrid();
         }));
         return;
       }
       document.getElementById('filterTabs').style.display = 'flex';
-      document.getElementById('sectionSelect').style.display = '';
+      document.getElementById('sectionSelect').style.display = 'none';
       delete document.getElementById('sectionSelect').dataset.sectionOverview;
-      document.getElementById('backToSectionsBtn').style.display = 'inline-flex';
       const list = getFilteredSorted();
       document.getElementById('resultsCount').textContent = list.length + (list.length===1 ? ' student' : ' students');
 
@@ -500,14 +745,14 @@
               <div class="sc-avatar" style="background:${s.color}">${initials(s.name)}</div>
               <div>
                 <div class="sc-name">${escapeHtml(s.name)}</div>
-                <div class="sc-grade">${s.section}</div>
+                <div class="sc-grade">${escapeHtml(s.section)}</div>
               </div>
             </div>
             <div class="sc-status ${s.status}">${statusLabel(s)}</div>
           </div>
           <div class="sc-book">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/></svg>
-            <span class="b">${s.book || 'No book assigned'}</span>
+            <span class="b">${s.book ? escapeHtml(s.book) : 'No book assigned'}</span>
           </div>
           <div class="sc-stats">
             <div class="sc-stat">
@@ -527,7 +772,7 @@
             </div>
           </div>
           <div class="sc-foot">
-            <div class="sc-last">${s.sessions>0 ? s.lastActive : 'No sessions yet'}</div>
+            <div class="sc-last">${s.sessions>0 ? escapeHtml(s.lastActive || '') : 'No sessions yet'}</div>
             <div class="sc-view">
               View Profile
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
@@ -561,7 +806,7 @@
               <h2 id="detailName">${escapeHtml(s.name)}</h2>
               <button type="button" class="name-edit-btn" id="editNameBtn" aria-label="Edit student name"><i class='bx bx-edit-alt'></i> Edit name</button>
             </div>
-            <div class="sub">${s.section} • <span class="sc-status ${s.status}" style="padding:3px 8px;">${statusLabel(s)}</span></div>
+            <div class="sub">${escapeHtml(s.section)} • <span class="sc-status ${s.status}" style="padding:3px 8px;">${statusLabel(s)}</span></div>
           </div>
         </div>
 
@@ -572,9 +817,19 @@
           <div class="m-stat"><div class="v">${s.booksCompleted}</div><div class="l">Books Read</div></div>
         </div>
 
+        <div class="student-section-move">
+          <div class="form-row">
+            <label for="detailStudentSection">Section</label>
+            <select class="sort-select" id="detailStudentSection">
+              ${sectionNames.map(name=>`<option value="${sectionIds[name]}" ${name===s.section?'selected':''}>${escapeHtml(name)}</option>`).join('')}
+            </select>
+          </div>
+          <button type="button" class="btn-secondary" id="moveStudentBtn">Move</button>
+        </div>
+
         <div class="sc-book" style="margin-bottom:4px;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/></svg>
-          <span class="b">Currently reading: ${s.book || 'Not set'}</span>
+          <span class="b">Currently reading: ${s.book ? escapeHtml(s.book) : 'Not set'}</span>
         </div>
 
         <div class="modal-section-title">
@@ -582,13 +837,13 @@
           Recent Sessions
         </div>
         <div id="logList">
-          ${s.log.length===0
-            ? `<div class="no-log">No sessions logged yet. Tap "Log a Session" to add one.</div>`
+          ${!s.log || s.log.length===0
+            ? `<div class="no-log">No completed reading sessions yet. Sessions appear here after the learner finishes a reading.</div>`
             : s.log.slice(0,5).map(l=>`
               <div class="log-row">
                 <div>
-                  <div class="log-book">${l.book}</div>
-                  <div class="log-date">${l.date}</div>
+                  <div class="log-book">${escapeHtml(l.book)}</div>
+                  <div class="log-date">${escapeHtml(l.date)}</div>
                 </div>
                 <div class="log-wpm">${l.wpm} WPM • ${l.accuracy}%</div>
               </div>`).join('')
@@ -599,26 +854,47 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
           Teacher Notes
         </div>
-        <textarea class="notes" id="notesArea" placeholder="Add a private note about this student...">${s.notes}</textarea>
+        <textarea class="notes" id="notesArea" placeholder="Add a private note about this student...">${escapeHtml(s.notes || '')}</textarea>
 
         <div class="modal-actions">
-          <button class="btn-primary" id="logSessionBtn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            Log a Session
-          </button>
           <button class="btn-secondary" id="saveNoteBtn">Save Note</button>
         </div>
-          <button class="btn-danger-text" id="removeBtn">Deactivate Student</button>
+        <button class="btn-danger-text" id="removeBtn">Deactivate Student</button>
+        <button class="btn-danger-text student-delete-action" id="deleteStudentBtn">Delete Student</button>
       `;
 
       document.getElementById('detailCloseBtn').addEventListener('click', closeDetail);
-      document.getElementById('logSessionBtn').addEventListener('click', ()=>simulateSession(s.id));
       document.getElementById('saveNoteBtn').addEventListener('click', ()=>{
         s.notes = document.getElementById('notesArea').value;
         databaseRequest({action:'save_note', id:s.id, notes:s.notes})
-          .then(()=>showToast(`Note saved for ${s.name}`)).catch(error=>showToast(error.message));
+          .then(()=>showToast(`Note saved for ${s.name}`)).catch(showError);
       });
       document.getElementById('removeBtn').addEventListener('click', ()=>deactivateStudent(s.id));
+      document.getElementById('deleteStudentBtn').addEventListener('click', ()=>deleteStudent(s.id));
+      document.getElementById('moveStudentBtn').addEventListener('click', async event=>{
+        const button = event.currentTarget;
+        const sectionSelect = document.getElementById('detailStudentSection');
+        const sectionId = Number(sectionSelect.value);
+        const sectionName = sectionSelect.options[sectionSelect.selectedIndex].textContent;
+        if(!Number.isInteger(sectionId) || sectionId < 1){
+          showToast('Choose an available section', true);
+          return;
+        }
+        if(sectionId === Number(sectionIds[s.section])){
+          showToast(`${s.name} is already in ${s.section}`);
+          return;
+        }
+        button.disabled = true;
+        try{
+          await databaseRequest({action:'save_student', id:s.id, name:s.name, section_id:sectionId, color:s.color, book:s.book || ''});
+          await loadDatabaseRoster();
+          closeDetail();
+          showToast(`${s.name} was moved to ${sectionName}`);
+        }catch(error){
+          button.disabled = false;
+          showError(error);
+        }
+      });
       document.getElementById('editNameBtn').addEventListener('click', ()=>startNameEdit(s));
     }
 
@@ -651,11 +927,11 @@
       document.getElementById('nameEditForm').addEventListener('submit', e=>{
         e.preventDefault();
         const newName = input.value.replace(/\s+/g,' ').trim();
-        if(!newName){ showToast('Please enter a name'); return; }
+        if(!newName){ showToast('Please enter a name', true); return; }
         if(newName === s.name){ cancel(); return; }
         // The server rejects duplicate names across the teacher's whole roster, so check the same way here.
         const clash = students.some(x=>x.id!==s.id && x.name.toLowerCase()===newName.toLowerCase());
-        if(clash){ showToast(`A student named ${newName} already exists`); return; }
+        if(clash){ showToast(`A student named ${newName} already exists`, true); return; }
 
         const saveBtn = document.getElementById('nameSaveBtn');
         saveBtn.disabled = true;
@@ -668,7 +944,7 @@
             renderAll();
             showToast('Name updated to ' + s.name);
           })
-          .catch(error=>{ saveBtn.disabled = false; showToast(error.message); });
+          .catch(error=>{ saveBtn.disabled = false; showError(error); });
       });
     }
 
@@ -685,42 +961,54 @@
       if(e.target.id==='detailOverlay') closeDetail();
     });
 
-    function simulateSession(id){
-      const s = students.find(x=>x.id===id);
-      if(!s) return;
-      const baseWpm = s.wpm>0 ? s.wpm : 180;
-      const baseAcc = s.accuracy>0 ? s.accuracy : 82;
-      const newWpm = Math.max(90, Math.round(baseWpm + (Math.random()*30-15)));
-      const newAcc = Math.min(100, Math.max(60, Math.round(baseAcc + (Math.random()*8-4))));
-
-      s.log.unshift({book:s.book || 'Free Reading', date:'Just now', wpm:newWpm, accuracy:newAcc});
-      s.sessions += 1;
-      s.sessionsThisWeek += 1;
-      s.wpm = Math.round(((s.wpm||newWpm) * (s.sessions-1) + newWpm) / s.sessions);
-      s.accuracy = Math.round(((s.accuracy||newAcc) * (s.sessions-1) + newAcc) / s.sessions);
-      if(s.sessions % 3 === 0) s.booksCompleted += 1;
-      s.lastActive = 'Just now';
-      s.status = s.accuracy < 82 ? 'support' : 'ontrack';
-
-      renderDetail(s);
-      renderAll();
-      databaseRequest({action:'record_session', student_id:s.id, book:s.book || 'Free Reading', wpm:newWpm, accuracy:newAcc})
-        .then(()=>showToast(`Session logged for ${s.name}: ${newWpm} WPM, ${newAcc}% accuracy`))
-        .catch(error=>showToast(error.message));
-    }
-
     function deactivateStudent(id){
       const s = students.find(x=>x.id===id);
       if(!s) return;
       const reason = prompt(`Why are you deactivating ${s.name}? This record and all history will be preserved.`);
       if (reason === null || !reason.trim()) {
-        showToast('A reason is required');
+        showToast('A reason is required', true);
         return;
       }
       databaseRequest({action:'deactivate_student', id:id, reason:reason.trim()})
         .then(()=>loadDatabaseRoster())
         .then(()=>{ closeDetail(); showToast(`${s.name} was deactivated and preserved`); })
-        .catch(error=>showToast(error.message));
+        .catch(showError);
+    }
+
+    function deleteStudent(id){
+      const student = students.find(item=>item.id===id);
+      if(!student) return;
+      if(!window.confirm(`Permanently delete ${student.name}? This is only allowed if the student has no reading, quiz, resource, or access records. Use Deactivate Student to preserve records.`)) return;
+      databaseRequest({action:'delete_student', id:id})
+        .then(()=>loadDatabaseRoster())
+        .then(()=>{ closeDetail(); showToast(`${student.name} was deleted`); })
+        .catch(showError);
+    }
+
+    async function deleteSelectedStudents(){
+      const studentIds = Array.from(bulkDeleteSelectedIds);
+      if(!studentIds.length) return;
+      if(!window.confirm(`Permanently delete ${studentIds.length} selected ${studentIds.length===1?'student':'students'}? Students with records are protected.`)) return;
+
+      const submitButton = document.getElementById('bulkDeleteSubmitBtn');
+      const status = document.getElementById('bulkDeleteStatus');
+      submitButton.disabled = true;
+      status.textContent = '';
+      try{
+        const result = await databaseRequest({
+          action:'delete_students',
+          student_ids:JSON.stringify(studentIds)
+        });
+        await loadDatabaseRoster();
+        closeBulkDeleteModal();
+        showToast(`${result.deleted} ${result.deleted===1?'student was':'students were'} deleted`);
+      }catch(error){
+        status.textContent = error.message || 'Unable to delete the selected students.';
+      }finally{
+        if(document.getElementById('bulkDeleteOverlay').classList.contains('open')){
+          renderBulkDeleteList();
+        }
+      }
     }
 
     // ============================================================
@@ -751,6 +1039,8 @@
 
     function openAddModal(){
       document.getElementById('addForm').reset();
+      document.getElementById('studentImportForm').reset();
+      document.getElementById('studentImportStatus').textContent = '';
       selectedColor = COLORS[0].hex;
       renderSwatches();
       buildNewBookSelect();
@@ -759,9 +1049,33 @@
     function closeAddModal(){
       document.getElementById('addOverlay').classList.remove('open');
     }
-    document.getElementById('addStudentBtn').addEventListener('click', openAddModal);
+    document.getElementById('addStudentBtn').addEventListener('click', ()=>{
+      if(sectionFilter === 'all') openAddSectionModal();
+      else openAddModal();
+    });
     document.getElementById('addCloseBtn').addEventListener('click', closeAddModal);
     document.getElementById('addCancelBtn').addEventListener('click', closeAddModal);
+    document.getElementById('importCancelBtn').addEventListener('click', closeAddModal);
+    document.getElementById('selectStudentsToDeleteBtn').addEventListener('click', openBulkDeleteModal);
+    document.getElementById('bulkDeleteCloseBtn').addEventListener('click', closeBulkDeleteModal);
+    document.getElementById('bulkDeleteCancelBtn').addEventListener('click', closeBulkDeleteModal);
+    document.getElementById('bulkDeleteOverlay').addEventListener('click', event=>{
+      if(event.target.id === 'bulkDeleteOverlay') closeBulkDeleteModal();
+    });
+    document.getElementById('bulkDeleteSearch').addEventListener('input', event=>{
+      bulkDeleteSearchTerm = event.target.value;
+      renderBulkDeleteList();
+    });
+    document.getElementById('bulkDeleteSelectAll').addEventListener('change', event=>{
+      const visibleDeletableStudents = getBulkDeleteVisibleStudents().filter(student=>student.canDelete);
+      visibleDeletableStudents.forEach(student=>{
+        const studentId = Number(student.id);
+        if(event.target.checked) bulkDeleteSelectedIds.add(studentId);
+        else bulkDeleteSelectedIds.delete(studentId);
+      });
+      renderBulkDeleteList();
+    });
+    document.getElementById('bulkDeleteSubmitBtn').addEventListener('click', deleteSelectedStudents);
     document.getElementById('addOverlay').addEventListener('click', e=>{
       if(e.target.id==='addOverlay') closeAddModal();
     });
@@ -772,7 +1086,7 @@
       if(!name) return;
       const sectionId = Number(document.getElementById('newSection').value);
       if(!Number.isInteger(sectionId) || sectionId < 1){
-        showToast('Choose an available section');
+        showToast('Choose an available section', true);
         return;
       }
       const book = document.getElementById('newBook').value;
@@ -780,7 +1094,57 @@
       databaseRequest({action:'save_student', name:name, section_id:sectionId, color:selectedColor, book:book})
         .then(()=>loadDatabaseRoster())
         .then(()=>{ closeAddModal(); showToast(`${name} was added to your class`); })
-        .catch(error=>showToast(error.message));
+        .catch(showError);
+    });
+
+    document.getElementById('downloadStudentTemplate').addEventListener('click', event=>{
+      event.preventDefault();
+      const template = new Blob(['\uFEFFStudent Name,Section\r\n'], {type:'text/csv;charset=utf-8'});
+      const url = URL.createObjectURL(template);
+      const download = document.createElement('a');
+      download.href = url;
+      download.download = 'readpilot-student-import-template.csv';
+      document.body.appendChild(download);
+      download.click();
+      download.remove();
+      setTimeout(()=>URL.revokeObjectURL(url), 1000);
+    });
+
+    document.getElementById('studentImportForm').addEventListener('submit', async event=>{
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submitButton = document.getElementById('importSubmitBtn');
+      const status = document.getElementById('studentImportStatus');
+      const fileInput = document.getElementById('studentSpreadsheet');
+      if (!fileInput.files.length) {
+        status.textContent = 'Choose an Excel or CSV file first.';
+        return;
+      }
+
+      const defaultSectionId = document.getElementById('importDefaultSection').value;
+      if (!defaultSectionId) {
+        status.textContent = 'Choose the section for these students before importing.';
+        return;
+      }
+
+      status.textContent = '';
+      submitButton.disabled = true;
+      submitButton.textContent = 'Importing students…';
+      try {
+        const data = new FormData(form);
+        data.append('action', 'import_students');
+        const response = await fetch('student-api.php', {method:'POST', body:data});
+        const result = await parseJson(response);
+        if (!response.ok) throw new Error(result.error || 'Unable to import students');
+        await loadDatabaseRoster();
+        closeAddModal();
+        showToast(result.imported + (result.imported === 1 ? ' student added successfully' : ' students added successfully'));
+      } catch (error) {
+        status.textContent = error.message || 'Unable to import students. Please try again.';
+      } finally {
+        submitButton.disabled = false;
+        submitButton.innerHTML = "<i class='bx bx-upload'></i>Import Students";
+      }
     });
 
     // ============================================================
@@ -794,29 +1158,27 @@
     document.getElementById('filterTabs').addEventListener('click', e=>{
       const tab = e.target.closest('.tab');
       if(!tab) return;
-      document.querySelectorAll('#filterTabs .tab').forEach(t=>t.classList.remove('active'));
-      tab.classList.add('active');
-      activeFilter = tab.dataset.filter;
+      setStatusFilter(tab.dataset.filter);
       renderGrid();
     });
 
     document.getElementById('sectionSelect').addEventListener('change', e=>{
       sectionFilter = e.target.value;
-      if(sectionFilter === 'all') document.getElementById('backToSectionsBtn').style.display = 'none';
+      setStatusFilter('all');
       renderGrid();
     });
-    document.getElementById('backToSectionsBtn').addEventListener('click', ()=>{
+    document.getElementById('backToSectionsTitleBtn').addEventListener('click', ()=>{
       sectionFilter = 'all';
+      setStatusFilter('all');
       document.getElementById('sectionSelect').value = 'all';
-      document.getElementById('backToSectionsBtn').style.display = 'none';
       history.pushState({section: null}, '', window.location.pathname);
       renderGrid();
     });
 
     window.addEventListener('popstate', event=>{
       sectionFilter = event.state && event.state.section ? event.state.section : 'all';
+      setStatusFilter('all');
       document.getElementById('sectionSelect').value = sectionFilter;
-      document.getElementById('backToSectionsBtn').style.display = sectionFilter === 'all' ? 'none' : 'inline-flex';
       renderGrid();
     });
     document.getElementById('editSectionsBtn').addEventListener('click', openSectionsModal);
@@ -848,7 +1210,7 @@
       databaseRequest({action:'add_section', name:name})
         .then(()=>loadDatabaseRoster())
         .then(()=>{ closeAddSectionModal(); showToast(`${name} was added`); })
-        .catch(error=>showToast(error.message))
+        .catch(showError)
         .finally(()=>{ submitButton.disabled = false; });
     });
     document.getElementById('sectionsCloseBtn').addEventListener('click', closeSectionsModal);
@@ -860,23 +1222,26 @@
       e.preventDefault();
       const updatedNames = [0,1,2].map(index=>document.getElementById('sectionName'+index).value.trim());
       if(updatedNames.some(name=>!name) || new Set(updatedNames.map(name=>name.toLowerCase())).size!==updatedNames.length){
-        showToast('Section names must be unique');
+        showToast('Section names must be unique', true);
+        return;
+      }
+      if(sectionNames.length !== 3){
+        showToast('Renaming currently supports exactly three sections', true);
         return;
       }
 
-      const previousNames = sectionNames;
-      students.forEach(student=>{
-        const sectionIndex = previousNames.indexOf(student.section);
-        if(sectionIndex!==-1) student.section = updatedNames[sectionIndex];
-      });
-      if(sectionFilter!=='all'){
-        const selectedIndex = previousNames.indexOf(sectionFilter);
-        if(selectedIndex!==-1) sectionFilter = updatedNames[selectedIndex];
-      }
-      sectionNames = updatedNames;
+      // Save first, then reload from the server, so the page never shows
+      // names that failed to save.
       databaseRequest({action:'update_sections', names:JSON.stringify(updatedNames)})
-        .then(()=>{ sectionNames = updatedNames; renderSectionOptions(); renderGrid(); closeSectionsModal(); showToast('Section names updated'); })
-        .catch(error=>showToast(error.message));
+        .then(()=>{
+          if(sectionFilter!=='all'){
+            const selectedIndex = sectionNames.indexOf(sectionFilter);
+            if(selectedIndex!==-1) sectionFilter = updatedNames[selectedIndex];
+          }
+          return loadDatabaseRoster();
+        })
+        .then(()=>{ closeSectionsModal(); showToast('Section names updated'); })
+        .catch(showError);
     });
 
     // ============================================================
@@ -888,12 +1253,16 @@
     // as you navigate, instead of resetting to expanded on each new page.
     document.getElementById('sidebarToggle').addEventListener('click', function(){
       var isCollapsed = document.documentElement.getAttribute('data-sidebar') === 'collapsed';
-      if (isCollapsed){
-        document.documentElement.removeAttribute('data-sidebar');
-        localStorage.setItem('readpilot-sidebar', 'expanded');
-      } else {
-        document.documentElement.setAttribute('data-sidebar', 'collapsed');
-        localStorage.setItem('readpilot-sidebar', 'collapsed');
+      try {
+        if (isCollapsed){
+          document.documentElement.removeAttribute('data-sidebar');
+          localStorage.setItem('readpilot-sidebar', 'expanded');
+        } else {
+          document.documentElement.setAttribute('data-sidebar', 'collapsed');
+          localStorage.setItem('readpilot-sidebar', 'collapsed');
+        }
+      } catch (e) {
+        /* localStorage unavailable — toggle still works for this page */
       }
     });
 
@@ -904,16 +1273,14 @@
 
     // Keyboard: Escape closes modals
     document.addEventListener('keydown', e=>{
-      if(e.key==='Escape'){ closeDetail(); closeAddModal(); closeSectionsModal(); }
+      if(e.key==='Escape'){ closeDetail(); closeAddModal(); closeSectionsModal(); closeAddSectionModal(); }
     });
 
     // ============================================================
     // Init
     // ============================================================
-    renderSectionOptions();
-    renderAll();
     history.replaceState({section: null}, '', window.location.pathname);
-    loadDatabaseRoster().catch(error=>showToast(error.message));
+    reloadRoster();
   </script>
   <script src="shared-ui.js"></script>
 </body>

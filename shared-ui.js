@@ -1,6 +1,10 @@
 (function () {
   'use strict';
 
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) window.location.reload();
+  });
+
   function showToast(message) {
     var toast = document.getElementById('toast');
     var toastMessage = document.getElementById('toastMsg');
@@ -667,7 +671,7 @@
     if (!document.getElementById('saveSettingsBtn')) return;
     var fields = Array.prototype.slice.call(document.querySelectorAll('.settings-card input, .settings-card textarea'))
       .filter(function (field) { return field.type !== 'file' && field.type !== 'password'; });
-    var storageKey = 'readpilot-settings';
+    var storageKey = 'readpilot-settings:' + document.body.dataset.accountId;
 
     function restore() {
       var saved;
@@ -679,7 +683,7 @@
       });
       var name = document.getElementById('inputName');
       var sidebarName = document.getElementById('sidebarName');
-      if (name && sidebarName) sidebarName.textContent = name.value || 'Ms. Hernandez';
+      if (name && sidebarName) sidebarName.textContent = name.value.trim() || sidebarName.dataset.accountName;
     }
 
     function save() {
@@ -695,9 +699,70 @@
   }
 
   function setupLogoutLinks() {
-    document.querySelectorAll('a[href="logout.php"]').forEach(function (link) {
+    var links = Array.prototype.slice.call(document.querySelectorAll('a[href="logout.php"]'));
+    if (!links.length) return;
+
+    var modal = document.createElement('div');
+    modal.className = 'overlay shared-logout-overlay';
+    modal.innerHTML = [
+      '<div class="modal shared-logout-modal" role="alertdialog" aria-modal="true" aria-labelledby="sharedLogoutTitle" aria-describedby="sharedLogoutDescription">',
+      '  <div class="modal-head">',
+      '    <div class="modal-avatar shared-logout-icon"><i class="bx bx-log-out"></i></div>',
+      '    <div><h2 id="sharedLogoutTitle">Log out of ReadPilot?</h2><div class="sub" id="sharedLogoutDescription">You\'ll need to sign back in to continue using ReadPilot.</div></div>',
+      '  </div>',
+      '  <div class="modal-actions">',
+      '    <button class="btn-secondary" type="button" data-logout-cancel>Cancel</button>',
+      '    <button class="btn-primary" type="button" data-logout-confirm><i class="bx bx-log-out"></i>Log out</button>',
+      '  </div>',
+      '</div>'
+    ].join('');
+    document.body.appendChild(modal);
+
+    var cancelButton = modal.querySelector('[data-logout-cancel]');
+    var confirmButton = modal.querySelector('[data-logout-confirm]');
+    var destination = '';
+    var lastTrigger = null;
+
+    function closeModal() {
+      modal.classList.remove('open');
+      destination = '';
+      if (lastTrigger) lastTrigger.focus();
+      lastTrigger = null;
+    }
+
+    cancelButton.addEventListener('click', closeModal);
+    modal.addEventListener('click', function (event) {
+      if (event.target === modal) closeModal();
+    });
+    modal.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeModal();
+      } else if (event.key === 'Tab') {
+        if (event.shiftKey && document.activeElement === cancelButton) {
+          event.preventDefault();
+          confirmButton.focus();
+        } else if (!event.shiftKey && document.activeElement === confirmButton) {
+          event.preventDefault();
+          cancelButton.focus();
+        }
+      }
+    });
+    confirmButton.addEventListener('click', function () {
+      if (destination) window.location.assign(destination);
+    });
+
+    links.forEach(function (link) {
       if (link.dataset.logoutConfirmReady) return;
       link.dataset.logoutConfirmReady = 'true';
+      link.addEventListener('click', function (event) {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        destination = link.href;
+        lastTrigger = link;
+        modal.classList.add('open');
+        cancelButton.focus();
+      });
     });
   }
 

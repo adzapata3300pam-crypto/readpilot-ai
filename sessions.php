@@ -262,7 +262,7 @@
      hex value and blocked the shared dark-mode variables from
      reaching it — see style.css for the equivalent pattern used on
      every other page. */
-  html[data-theme="dark"] .tip-icon{background:#4a3c1a;}
+  html[data-theme="dark"] .tip-icon{background:#3a3d40;}
   html[data-theme="dark"] .tip-text{color:#bcd6c5;}
 
   @media (max-width:1100px){
@@ -433,7 +433,6 @@
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 

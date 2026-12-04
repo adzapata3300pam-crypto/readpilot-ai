@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/auth-guard.php';
 
-$user = current_user();
-if ($user) {
-    db()->prepare('INSERT INTO audit_logs (user_id, action, details) VALUES (?, ?, ?)')->execute([$user['id'], 'logout', 'Signed out']);
+$user = $_SESSION['readpilot_user'] ?? null;
+if (is_array($user) && !empty($user['id'])) {
+    try {
+        db()->prepare('INSERT INTO audit_logs (user_id, action, details) VALUES (?, ?, ?)')->execute([(int) $user['id'], 'logout', 'Signed out']);
+    } catch (PDOException $exception) {
+        error_log('Logout audit logging failed: ' . $exception->getMessage());
+    }
 }
 setcookie('readpilot_remember', '', time() - 3600, '/', '', false, true);
 

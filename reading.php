@@ -1,4 +1,8 @@
-<?php require_once __DIR__ . '/auth-guard.php'; require_teacher(); ?>
+<?php
+require_once __DIR__ . '/auth-guard.php';
+require_reader();
+$studentMode = current_student() !== null;
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -12,19 +16,28 @@
 <style>
   
   :root{
-    --stage-bg-1: #163828;
-    --stage-bg-2: #0c2016;
-    --stage-card: #1c3d2b;
+    --stage-bg-1: #202225;
+    --stage-bg-2: #191b1e;
+    --stage-card: #24272a;
     --accent: #8fd67c;
     --accent-strong: #6fbf5a;
     --ink: #f3faf5;
-    --muted: #a9c9b8;
-    --line: rgba(255,255,255,0.10);
+    --muted: #b2b6bb;
+    --line: rgba(255,255,255,0.14);
+    --stage-glow-1: rgba(255,255,255,0.035);
+    --stage-glow-2: rgba(255,255,255,0.025);
     --red: #ea5d5d;
     --chip-bg: rgba(255,255,255,0.07);
     --chip-bg-hover: rgba(255,255,255,0.14);
     --dot-bg: rgba(255,255,255,0.22);
     --on-accent: #0c2016;
+    --footer-bg: linear-gradient(90deg, #303338, #25282b);
+    --footer-ink: #f1f2f3;
+    --footer-track: rgba(255,255,255,0.18);
+    --footer-fill: #b2b6bb;
+    --footer-button-border: rgba(255,255,255,0.28);
+    --footer-button-bg: rgba(255,255,255,0.10);
+    --footer-button-hover: rgba(255,255,255,0.18);
   }
   :root.light-theme{
     --stage-bg-1: #f2f9ee;
@@ -35,19 +48,29 @@
     --ink: #16281c;
     --muted: #5c7266;
     --line: rgba(22,40,29,0.12);
+    --stage-glow-1: rgba(143,214,124,0.10);
+    --stage-glow-2: rgba(79,163,184,0.10);
     --red: #c94336;
     --chip-bg: rgba(22,40,29,0.05);
     --chip-bg-hover: rgba(22,40,29,0.10);
     --dot-bg: rgba(22,40,29,0.18);
     --on-accent: #ffffff;
+    --footer-bg: linear-gradient(90deg, #cbe98f, #b1db65);
+    --footer-ink: #16281d;
+    --footer-track: rgba(22,40,29,0.18);
+    --footer-fill: #16281d;
+    --footer-button-border: rgba(22,40,29,0.3);
+    --footer-button-bg: rgba(255,255,255,0.35);
+    --footer-button-hover: rgba(255,255,255,0.6);
   }
   *{box-sizing:border-box;}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:3px;}
   html,body{
     margin:0;height:100%;
     font-family:'Nunito', sans-serif;
     background:
-      radial-gradient(1200px 600px at 15% -10%, rgba(143,214,124,0.10), transparent 60%),
-      radial-gradient(900px 500px at 100% 110%, rgba(79,163,184,0.10), transparent 60%),
+      radial-gradient(1200px 600px at 15% -10%, var(--stage-glow-1), transparent 60%),
+      radial-gradient(900px 500px at 100% 110%, var(--stage-glow-2), transparent 60%),
       linear-gradient(160deg, var(--stage-bg-1) 0%, var(--stage-bg-2) 100%);
     color:var(--ink);
     overflow:hidden;
@@ -76,7 +99,7 @@
 
   .theme-toggle{
     display:flex;align-items:center;justify-content:center;
-    width:38px;height:38px;border-radius:50%;
+    width:44px;height:44px;border-radius:50%;
     background:var(--chip-bg);border:1px solid var(--line);color:var(--ink);
     cursor:pointer;font-family:inherit;flex-shrink:0;
     transition:background .15s ease, transform .25s ease;
@@ -87,7 +110,7 @@
   .exit-btn{
     display:flex;align-items:center;gap:6px;
     background:var(--chip-bg);border:1px solid var(--line);color:var(--ink);
-    padding:8px 16px;border-radius:20px;font-size:12.5px;font-weight:800;
+    min-height:44px;padding:8px 16px;border-radius:20px;font-size:12.5px;font-weight:800;
     cursor:pointer;text-decoration:none;font-family:inherit;
   }
   .exit-btn:hover{background:var(--chip-bg-hover);}
@@ -97,7 +120,7 @@
     position:relative;
     display:flex;align-items:center;gap:6px;
     background:var(--chip-bg);border:1px solid var(--line);color:var(--ink);
-    padding:8px 16px;border-radius:20px;font-size:12.5px;font-weight:800;
+    min-height:44px;padding:8px 16px;border-radius:20px;font-size:12.5px;font-weight:800;
     cursor:pointer;font-family:inherit;
   }
   .struggle-chip:hover{background:var(--chip-bg-hover);}
@@ -121,6 +144,7 @@
   .meta-dot{width:4px;height:4px;border-radius:50%;background:var(--muted);}
 
   .stage-head{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap;}
+  .mode-hint{flex:0 0 100%;margin:0;color:var(--muted);font-size:11.5px;font-weight:700;text-align:center;line-height:1.45;}
   .mode-toggle{
     display:flex;background:var(--chip-bg);border:1px solid var(--line);
     border-radius:20px;padding:3px;gap:2px;
@@ -128,11 +152,12 @@
   .mode-btn{
     border:none;background:transparent;color:var(--muted);
     font-family:'Poppins',sans-serif;font-weight:700;font-size:11.5px;
-    padding:7px 15px;border-radius:16px;cursor:pointer;
+    min-height:44px;padding:7px 15px;border-radius:16px;cursor:pointer;
     transition:background .15s ease,color .15s ease;
   }
   .mode-btn:hover:not(.active){color:var(--ink);}
   .mode-btn.active{background:var(--accent-strong);color:var(--on-accent);}
+  .mode-btn:disabled{opacity:.5;cursor:not-allowed;}
 
   .sentence-wrap{
     position:relative;
@@ -292,7 +317,7 @@
   /* ---------- Controls row ---------- */
   .controls-row{display:flex;align-items:center;justify-content:center;gap:26px;}
   .nav-btn{
-    width:46px;height:46px;border-radius:50%;
+    width:52px;height:52px;border-radius:50%;
     background:var(--chip-bg);border:1.5px solid var(--line);color:var(--ink);
     display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;
   }
@@ -302,8 +327,6 @@
   .nav-btn:disabled:hover{background:var(--chip-bg);}
 
   .mic-wrap{display:flex;flex-direction:column;align-items:center;gap:9px;}
-  .recording-consent{display:flex;align-items:center;justify-content:center;gap:7px;max-width:270px;padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--chip-bg);color:var(--muted);font:700 10px/1.35 'Nunito',sans-serif;text-align:center;cursor:pointer;}
-  .recording-consent.confirmed{background:var(--accent);border-color:var(--accent);color:var(--on-accent);}
   .mic-btn{
     width:74px;height:74px;border-radius:50%;
     background:var(--accent-strong);
@@ -329,8 +352,10 @@
   }
   .mic-label{font-size:12.5px;font-weight:800;color:var(--ink);min-height:17px;}
   .mic-sub{font-size:11px;font-weight:700;color:var(--muted);min-height:14px;}
+  .speech-language{display:none;align-items:center;gap:8px;font-size:11px;font-weight:800;color:var(--muted);}
+  .mic-wrap.manual-mode .speech-language{display:none;}
+  .speech-language select{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--stage-card);color:var(--ink);font:700 11px 'Nunito',sans-serif;}
   .listen-status{font-size:11px;font-weight:800;color:var(--accent);height:28px;line-height:14px;overflow:hidden;text-align:center;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
-  .rec-actions{display:flex;align-items:center;gap:10px;margin-top:2px;min-height:30px;}
   .autoplay-btn{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent);}
   .autoplay-btn:hover{background:#7fce6b;}
   .autoplay-btn.playing{background:var(--red);border-color:var(--red);color:#fff;}
@@ -338,7 +363,7 @@
     display:none;align-items:center;gap:6px;
     background:var(--chip-bg);border:1px solid var(--line);
     color:var(--ink);font-size:11.5px;font-weight:800;
-    padding:6px 12px;border-radius:20px;cursor:pointer;
+    min-height:44px;padding:6px 12px;border-radius:20px;cursor:pointer;
   }
   .rec-chip.show{display:flex;}
   .rec-chip:hover{background:var(--chip-bg-hover);}
@@ -349,28 +374,28 @@
     flex-shrink:0;
     display:flex;align-items:center;justify-content:space-between;gap:16px;
     padding:14px 26px;
-    background:linear-gradient(90deg, #cbe98f, #b1db65);
-    color:#16281d;
+    background:var(--footer-bg);
+    color:var(--footer-ink);
   }
   .line-count{font-size:12.5px;font-weight:800;white-space:nowrap;}
   .progress-track{
     position:relative;
-    flex-grow:1;height:8px;border-radius:6px;background:rgba(22,40,29,0.18);overflow:hidden;
+    flex-grow:1;height:8px;border-radius:6px;background:var(--footer-track);overflow:hidden;
   }
-  .progress-fill{height:100%;background:#16281d;border-radius:6px;width:0%;transition:width .3s ease;}
+  .progress-fill{height:100%;background:var(--footer-fill);border-radius:6px;width:0%;transition:width .3s ease;}
   .pct{font-size:12.5px;font-weight:800;white-space:nowrap;}
   .font-controls{display:flex;align-items:center;gap:6px;flex-shrink:0;}
   .font-btn{
-    width:32px;height:32px;border-radius:9px;border:1.5px solid rgba(22,40,29,0.3);
-    background:rgba(255,255,255,0.35);color:#16281d;font-family:'Poppins',sans-serif;
+    width:44px;height:44px;border-radius:12px;border:1.5px solid var(--footer-button-border);
+    background:var(--footer-button-bg);color:var(--footer-ink);font-family:'Poppins',sans-serif;
     font-weight:800;font-size:12px;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
   }
-  .font-btn:hover{background:rgba(255,255,255,0.6);}
+  .font-btn:hover{background:var(--footer-button-hover);}
 
   /* ---------- Toast (local copy, same look as the rest of the site) ---------- */
   .toast{
-    position:fixed;bottom:88px;right:24px;background:#16281d;color:#fff;
+    position:fixed;bottom:88px;right:24px;background:var(--stage-card);color:var(--ink);
     padding:13px 20px;border-radius:12px;font-size:13px;font-weight:700;
     box-shadow:0 10px 30px rgba(0,0,0,0.35);z-index:200;
     display:flex;align-items:center;gap:10px;
@@ -397,7 +422,7 @@
   }
   .struggle-panel-head button{
     background:var(--chip-bg);border:none;color:var(--ink);
-    width:30px;height:30px;border-radius:50%;cursor:pointer;
+    width:44px;height:44px;border-radius:50%;cursor:pointer;
     display:flex;align-items:center;justify-content:center;
   }
   .struggle-panel-head button:hover{background:var(--chip-bg-hover);}
@@ -411,7 +436,7 @@
   .struggle-empty{font-size:12.5px;font-weight:700;color:var(--muted);text-align:center;padding:30px 10px;}
   .struggle-panel-foot{padding:14px 16px;border-top:1px solid var(--line);}
   .clear-struggle-btn{
-    width:100%;background:rgba(234,93,93,0.12);border:1px solid rgba(234,93,93,0.4);
+    width:100%;min-height:48px;background:rgba(234,93,93,0.12);border:1px solid rgba(234,93,93,0.4);
     color:#ffb2b2;font-family:inherit;font-weight:800;font-size:12px;
     padding:10px;border-radius:12px;cursor:pointer;
   }
@@ -425,9 +450,17 @@
     .stage{padding:16px;gap:18px;}
     .bottombar{padding:12px 16px;flex-wrap:wrap;}
   }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{
+      scroll-behavior:auto !important;
+      animation-duration:0.01ms !important;
+      animation-iteration-count:1 !important;
+      transition-duration:0.01ms !important;
+    }
+  }
 </style>
 </head>
-<body>
+<body class="<?= $studentMode ? 'student-reader' : '' ?>">
   <div class="page">
     <div class="topbar">
       <div class="brand">
@@ -443,7 +476,7 @@
           <i class='bx bx-flag'></i> Struggle Map
           <span class="struggle-badge" id="struggleBadge">0</span>
         </button>
-        <a class="exit-btn" href="resources.php">
+        <a class="exit-btn" href="<?= $studentMode ? 'student-home.php' : 'resources.php' ?>">
           <i class='bx bx-x'></i> Exit
         </a>
       </div>
@@ -452,10 +485,11 @@
     <div class="stage">
       <div class="stage-head">
         <div class="meta-label" id="metaLabel">Loading story<span class="meta-dot"></span>...</div>
-        <div class="mode-toggle" id="modeToggle">
-          <button class="mode-btn active" data-mode="automatic" type="button">Automatic</button>
-          <button class="mode-btn" data-mode="manual" type="button">Manual</button>
+        <div class="mode-toggle" id="modeToggle" role="group" aria-label="Reading mode" aria-describedby="modeHint">
+          <button class="mode-btn active" data-mode="automatic" type="button" aria-pressed="true">Automatic</button>
+          <button class="mode-btn" data-mode="manual" type="button" aria-pressed="false">Manual</button>
         </div>
+        <p class="mode-hint" id="modeHint" role="status" aria-live="polite"></p>
       </div>
 
       <div class="sentence-wrap" id="sentenceWrap">
@@ -478,17 +512,26 @@
         <button class="nav-btn" id="prevLineBtn" aria-label="Previous line"><i class='bx bx-chevron-left'></i></button>
 
         <div class="mic-wrap">
-          <button class="mic-btn" id="micBtn" aria-label="Record my reading">
+          <button class="mic-btn" id="micBtn" aria-label="Start reading">
             <span class="mic-ring"></span>
             <i class='bx bx-microphone' id="micIcon"></i>
           </button>
-          <div class="mic-label" id="micLabel">Record My Reading</div>
+          <div class="mic-label" id="micLabel">Start reading</div>
           <div class="mic-sub" id="micSub">Tap to start</div>
-          <button class="recording-consent" id="recordingConsent" type="button" aria-pressed="false"><i class="bx bx-shield-quarter"></i><span id="recordingConsentLabel">Confirm school/guardian permission</span></button>
-          <div class="listen-status" id="listenStatus"></div>
-          <div class="rec-actions">
-            <button class="rec-chip" id="rerecordChip"><i class='bx bx-refresh'></i> Re-record</button>
-          </div>
+          <label class="speech-language" for="speechLanguage">
+            <span>Voice recognition</span>
+            <select id="speechLanguage">
+              <option value="en-US">English (US)</option>
+              <option value="en-GB">English (UK)</option>
+              <option value="en-AU">English (Australia)</option>
+              <option value="en-CA">English (Canada)</option>
+              <option value="en-IN">English (India)</option>
+              <option value="en-ZA">English (South Africa)</option>
+            </select>
+          </label>
+          <button class="rec-chip" id="acceptWordBtn" type="button">I said it correctly</button>
+          <button class="rec-chip" id="markTrickyBtn" type="button">Mark as tricky</button>
+          <div class="listen-status" id="listenStatus" aria-live="polite"></div>
         </div>
 
         <button class="nav-btn" id="nextLineBtn" aria-label="Next line"><i class='bx bx-chevron-right'></i></button>
@@ -520,6 +563,9 @@
   </div>
 
   <script>
+    const IS_STUDENT_READER = <?= $studentMode ? 'true' : 'false' ?>;
+    const READER_CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
+
     /* =====================================================================
        Load the story handed off from resources.php (sessionStorage).
        Falls back to a short demo story so this page still works if opened
@@ -685,6 +731,36 @@
        word is currently active — the "follow along" guide.
     ===================================================================== */
     const lines = prepareLines(session.lines);
+    if (IS_STUDENT_READER && session.id){
+      const activityData = action => new URLSearchParams({
+        action: action,
+        resource_id: session.id,
+        csrf_token: READER_CSRF_TOKEN
+      });
+      window.setInterval(() => {
+        fetch('student-portal-api.php', {
+          method:'POST',
+          headers:{'Content-Type':'application/x-www-form-urlencoded'},
+          body:activityData('heartbeat')
+        }).then(response => {
+          if (!response.ok) console.error('Reading activity heartbeat failed with HTTP ' + response.status);
+        }).catch(error => console.error('Reading activity heartbeat failed:', error));
+      }, 30000);
+
+      document.querySelector('.exit-btn').addEventListener('click', () => {
+        const body = activityData('leave_reading');
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('student-portal-api.php', body);
+        } else {
+          fetch('student-portal-api.php', {
+            method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:body,
+            keepalive:true
+          }).catch(error => console.error('Unable to update reading activity:', error));
+        }
+      });
+    }
     let lineIndex = 0;
     let wordIndex = 0;
 
@@ -710,7 +786,7 @@
     let listening = false;
     let stuckTimer = null;
     let finishing = false; // guards against finishStory() running twice
-    const STUCK_MS = 3500;
+    const STUCK_MS = 5000;
 
     const sentenceWrap = document.getElementById('sentenceWrap');
     const wordPointer = document.getElementById('wordPointer');
@@ -834,14 +910,11 @@
       if (mode === 'manual' && listening) resetStuckTimer();
     }
 
-    // CHANGED: now async — it waits for the recorder to finish writing its
-    // last chunk so the audio blob is complete before we upload it.
-    async function finishStory(){
+    function finishStory(){
       if (finishing) return;
       finishing = true;
       stopAutoplay();
       if (listening) stopListening();
-      if (isRecording) await stopRecordingAndWait();
       progressFillEl.style.width = '100%';
       pctEl.textContent = '100%';
       if (wordProgressFillEl) wordProgressFillEl.style.width = '100%';
@@ -852,8 +925,7 @@
     }
 
     // Bundles this reading's performance into sessionStorage, then saves the
-    // session (and the cloud recording, if there is one) and sends the student
-    // to results.php, which renders a frozen, blurred replay of this stage
+    // session and sends the student to results.php, which renders a frozen, blurred replay of this stage
     // behind the results card — so it still visually reads as "the reading
     // page," just paused and out of focus.
     function goToResults(){
@@ -882,21 +954,19 @@
       };
 
       try { sessionStorage.setItem('readpilot-results', JSON.stringify(results)); } catch (e) { /* storage unavailable */ }
-      uploadAndLeave(wpm, accuracy, uniqueTricky);
+      saveSessionAndLeave(wpm, accuracy, uniqueTricky);
     }
 
   
    // ===================== START: paste this block =====================
 
-    let savedSessionId = null;      // remembered so a retry never creates a duplicate session
-    let uploadConfirmed = false;
+    let savedSessionId = null;
 
-    // ---------- START function showUploadProblem ----------
-    function showUploadProblem(message, retry){
-      let box = document.getElementById('uploadProblem');
+    function showSessionSaveProblem(message, retry){
+      let box = document.getElementById('sessionSaveProblem');
       if (!box){
         box = document.createElement('div');
-        box.id = 'uploadProblem';
+        box.id = 'sessionSaveProblem';
         box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:500;padding:20px';
         document.body.appendChild(box);
       }
@@ -905,10 +975,10 @@
       card.style.cssText = 'background:var(--stage-card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:420px;font-family:Nunito,sans-serif';
       const h = document.createElement('div');
       h.style.cssText = 'font-family:Poppins,sans-serif;font-weight:700;font-size:16px;margin-bottom:8px';
-      h.textContent = "The recording wasn't saved to the cloud";
+      h.textContent = 'Reading session could not be saved';
       const p = document.createElement('div');
       p.style.cssText = 'font-size:13px;color:var(--muted);margin-bottom:16px';
-      p.textContent = message + ' The recording is still on this device. Please keep this page open and try again.';
+      p.textContent = message + ' Keep this page open and try again.';
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end';
       const skip = document.createElement('button');
@@ -917,88 +987,36 @@
       const again = document.createElement('button');
       again.className = 'rec-chip show'; again.textContent = 'Try again';
       again.onclick = () => { box.remove(); retry(); };
-      const connect = document.createElement('button');
-      connect.className = 'rec-chip show'; connect.textContent = 'Check cloud status';
-      connect.hidden = !/Supabase|cloud storage|bucket|S3 credentials/i.test(message);
-      connect.onclick = () => { window.location.href = 'recordings.php'; };
-      row.append(skip, connect, again); card.append(h, p, row); box.appendChild(card);
-    }
-    // ---------- END function showUploadProblem ----------
-
-    function showUploadSuccess(size){
-      let box = document.getElementById('uploadProblem');
-      if (!box){
-        box = document.createElement('div');
-        box.id = 'uploadProblem';
-        box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:500;padding:20px';
-        document.body.appendChild(box);
-      }
-      box.innerHTML = '';
-      const card = document.createElement('div');
-      card.style.cssText = 'background:var(--stage-card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:420px;font-family:Nunito,sans-serif';
-      const h = document.createElement('div');
-      h.style.cssText = 'font-family:Poppins,sans-serif;font-weight:700;font-size:16px;margin-bottom:8px';
-      h.textContent = 'Recording saved to Cloud Recordings';
-      const p = document.createElement('div');
-      p.style.cssText = 'font-size:13px;color:var(--muted);margin-bottom:16px';
-      p.textContent = 'Supabase confirmed the uploaded recording (' + Math.round(size / 1024) + ' KB).';
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap';
-      const results = document.createElement('button');
-      results.className = 'rec-chip show'; results.textContent = 'View Results';
-      results.onclick = () => { window.location.href = 'results.php'; };
-      const recordings = document.createElement('button');
-      recordings.className = 'rec-chip show'; recordings.textContent = 'View Cloud Recordings';
-      recordings.onclick = () => { window.location.href = 'recordings.php'; };
-      row.append(results, recordings); card.append(h, p, row); box.appendChild(card);
+      row.append(skip, again); card.append(h, p, row); box.appendChild(card);
     }
 
-    function showNoRecording(){
-      let box = document.getElementById('uploadProblem');
-      if (!box){
-        box = document.createElement('div');
-        box.id = 'uploadProblem';
-        box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:500;padding:20px';
-        document.body.appendChild(box);
-      }
-      box.innerHTML = '';
-      const card = document.createElement('div');
-      card.style.cssText = 'background:var(--stage-card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:420px;font-family:Nunito,sans-serif';
-      const h = document.createElement('div');
-      h.style.cssText = 'font-family:Poppins,sans-serif;font-weight:700;font-size:16px;margin-bottom:8px';
-      h.textContent = 'Reading saved without audio';
-      const p = document.createElement('div');
-      p.style.cssText = 'font-size:13px;color:var(--muted);margin-bottom:16px';
-      p.textContent = 'No audio clip was captured. To save a cloud recording, confirm permission and tap the microphone before the student reads.';
-      const row = document.createElement('div');
-      row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap';
-      const results = document.createElement('button');
-      results.className = 'rec-chip show'; results.textContent = 'View Results';
-      results.onclick = () => { window.location.href = 'results.php'; };
-      const again = document.createElement('button');
-      again.className = 'rec-chip show'; again.textContent = 'Read Again';
-      again.onclick = () => { window.location.href = 'reading.php'; };
-      row.append(results, again); card.append(h, p, row); box.appendChild(card);
-    }
-
-    // ---------- START function uploadAndLeave ----------
-    async function uploadAndLeave(wpm, accuracy, uniqueTricky){
-      const retry = () => uploadAndLeave(wpm, accuracy, uniqueTricky);
+    async function saveSessionAndLeave(wpm, accuracy, uniqueTricky){
+      const retry = () => saveSessionAndLeave(wpm, accuracy, uniqueTricky);
       try {
         if (!session.studentId){
-          if (recordingBlob) throw new Error('No student is selected for this session, so the reading cannot be saved.');
           window.location.href = 'results.php';   // demo/test story with nothing to save
           return;
         }
         if (savedSessionId === null){
-          const res = await fetch('student-api.php', {
+          const saveUrl = IS_STUDENT_READER ? 'student-portal-api.php' : 'student-api.php';
+          const saveData = {
+            action: 'record_session',
+            wpm: wpm,
+            accuracy: accuracy,
+            duration_seconds: Math.round(seconds),
+            tricky_words: uniqueTricky.join(', '),
+            csrf_token: READER_CSRF_TOKEN
+          };
+          if (IS_STUDENT_READER){
+            saveData.resource_id = session.id;
+          } else {
+            saveData.student_id = session.studentId;
+            saveData.book = session.title;
+          }
+          const res = await fetch(saveUrl, {
             method: 'POST',
             headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: new URLSearchParams({
-              action: 'record_session', student_id: session.studentId, book: session.title,
-              wpm: wpm, accuracy: accuracy, duration_seconds: Math.round(seconds),
-              tricky_words: uniqueTricky.join(', ')
-            })
+            body: new URLSearchParams(saveData)
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok || !data.session_id) throw new Error(data.error || 'Could not save the reading session.');
@@ -1007,43 +1025,19 @@
             session.sessionId = savedSessionId;
             sessionStorage.setItem('readpilot-reading-session', JSON.stringify(session));
           } catch(e) {}
-          // Asynchronously trigger AI progress assessment in the background
-          fetch('ai-api.php', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-            body: new URLSearchParams({ action: 'evaluate_session', session_id: savedSessionId })
-          }).catch(() => {});
-        }
-        if (!recordingBlob){
-          showNoRecording();
-          return;
-        }
-        if (recordingBlob && !uploadConfirmed){
-          if (!consentConfirmed) throw new Error('School or guardian permission must be confirmed before uploading this recording.');
-          showToast('Uploading recording…');
-          const fd = new FormData();
-          fd.append('session_id', savedSessionId);
-          fd.append('student_id', session.studentId);
-          fd.append('duration_seconds', Math.round(seconds));
-          fd.append('consent_confirmed', consentConfirmed ? '1' : '0');
-          fd.append('csrf_token', <?= json_encode(csrf_token()) ?>);
-          fd.append('audio', recordingBlob, 'reading.webm');
-          const up = await fetch('recording-api.php', { method: 'POST', body: fd });
-          const upData = await up.json().catch(() => ({}));
-          if (!up.ok || !upData.ok) throw new Error(upData.error || 'The server did not accept the recording.');
-          uploadConfirmed = true;
-          showUploadSuccess(upData.size);
-          return;
+          if (!IS_STUDENT_READER){
+            fetch('ai-api.php', {
+              method: 'POST',
+              headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+              body: new URLSearchParams({ action: 'evaluate_session', session_id: savedSessionId })
+            }).catch(() => {});
+          }
         }
         window.location.href = 'results.php' + (savedSessionId ? '?session_id=' + encodeURIComponent(savedSessionId) : '');
       } catch (e) {
-
-        showUploadProblem(e.message || 'Something went wrong.', retry);
+        showSessionSaveProblem(e.message || 'Something went wrong.', retry);
       }
     }
-    // ---------- END function uploadAndLeave ----------
-
-    // ====================== END: paste this block ======================
 
     function goToLine(i, landOnLastWord){
       if (i < 0 || i >= lines.length) return;
@@ -1130,149 +1124,71 @@
       applyFontSize();
     });
 
-    /* =====================================================================
-       Audio recorder — records the student reading aloud using the mic.
-       Uses MediaRecorder + getUserMedia. Falls back gracefully with a
-       toast if the browser/device doesn't support it or permission is
-       denied (no crash, no silent failure).
-       The finished clip is kept in `recordingBlob` and uploaded to cloud
-       storage (via recording-api.php) when the story is finished.
-    ===================================================================== */
+    /* ---------- Reading controls ---------- */
     const micBtn = document.getElementById('micBtn');
     const micIcon = document.getElementById('micIcon');
     const micLabel = document.getElementById('micLabel');
     const micSub = document.getElementById('micSub');
-    const rerecordChip = document.getElementById('rerecordChip');
-    const recordingConsent = document.getElementById('recordingConsent');
-    const recordingConsentLabel = document.getElementById('recordingConsentLabel');
-    let consentConfirmed = false;
+    const speechLanguageEl = document.getElementById('speechLanguage');
+    const micWrap = document.querySelector('.mic-wrap');
+    const acceptWordBtn = document.getElementById('acceptWordBtn');
+    const markTrickyBtn = document.getElementById('markTrickyBtn');
+    const SPEECH_LANGUAGE_KEY = 'readpilot-speech-language';
+    const speechLanguages = Array.from(speechLanguageEl.options, option => option.value);
+    let recognitionRestartTimer = null;
 
-    recordingConsent.addEventListener('click', () => {
-      consentConfirmed = !consentConfirmed;
-      recordingConsent.classList.toggle('confirmed', consentConfirmed);
-      recordingConsent.setAttribute('aria-pressed', String(consentConfirmed));
-      recordingConsentLabel.textContent = consentConfirmed ? 'Permission confirmed' : 'Confirm school/guardian permission';
+    let savedSpeechLanguage = '';
+    try { savedSpeechLanguage = localStorage.getItem(SPEECH_LANGUAGE_KEY) || ''; } catch (e) {}
+    const browserSpeechLanguage = (navigator.language || '').toLowerCase();
+    const defaultSpeechLanguage = speechLanguages.find(language => language.toLowerCase() === browserSpeechLanguage);
+    speechLanguageEl.value = speechLanguages.indexOf(savedSpeechLanguage) !== -1
+      ? savedSpeechLanguage
+      : (defaultSpeechLanguage || 'en-US');
+    speechLanguageEl.addEventListener('change', () => {
+      try { localStorage.setItem(SPEECH_LANGUAGE_KEY, speechLanguageEl.value); } catch (e) {}
     });
-
-    let mediaRecorder = null;
-    let recordedChunks = [];
-    let recordingBlob = null; // NEW: the finished clip, uploaded on finish
-    let recordingStream = null;
-    let isRecording = false;
-    let recSeconds = 0;
-    let recTimer = null;
 
     function setMicIdle(){
       micBtn.classList.remove('recording');
       micIcon.className = 'bx bx-microphone';
-      micLabel.textContent = 'Record My Reading';
-      micSub.textContent = 'Tap to start';
-    }
-    function setMicRecording(){
-      micBtn.classList.add('recording');
-      micIcon.className = 'bx bx-stop';
-      micLabel.textContent = 'Recording\u2026';
-      micSub.textContent = 'Tap to stop';
-    }
-    function setMicHasClip(){
-      micBtn.classList.remove('recording');
-      micIcon.className = 'bx bx-microphone';
-      micLabel.textContent = 'Recording Complete';
-      micSub.textContent = 'Tap to record again';
-      rerecordChip.classList.add('show');
-    }
-
-    async function startRecording(){
-      if (!consentConfirmed){
-        showToast('Confirm school or guardian permission before recording.');
-        return;
-      }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined'){
-        showToast("This browser can't record audio here — try Chrome or Edge.");
-        return;
-      }
-      try {
-        recordingStream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-        });
-      } catch (err) {
-        showToast('Microphone access was blocked. Please allow it to record.');
-        return;
-      }
-      recordedChunks = [];
-      recordingBlob = null; // a new take replaces any earlier one
-      try {
-        mediaRecorder = new MediaRecorder(recordingStream);
-      } catch (err) {
-        showToast("This browser can't record audio here.");
-        recordingStream.getTracks().forEach(t => t.stop());
-        return;
-      }
-      mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
-      mediaRecorder.onstop = () => {
-        // CHANGED: build the final blob so it can be uploaded later
-        recordingBlob = new Blob(recordedChunks, { type: (mediaRecorder && mediaRecorder.mimeType) || 'audio/webm' });
-        setMicHasClip();
-        showToast('Recording captured. It uploads to the cloud when the story ends.');
-      };
-      mediaRecorder.start();
-      isRecording = true;
-      recSeconds = 0;
-      setMicRecording();
-      if (mode === 'automatic') startAutoplay();
-      recTimer = setInterval(() => {
-        recSeconds++;
-        micSub.textContent = `Tap to stop \u00B7 ${recSeconds}s`;
-      }, 1000);
-    }
-
-    function stopRecording(){
-      isRecording = false;
-      clearInterval(recTimer);
-      if (mode === 'automatic') stopAutoplay();
-      if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
-      if (recordingStream) recordingStream.getTracks().forEach(t => t.stop());
-    }
-
-    // NEW: stops the recorder and resolves only after `onstop` has fired,
-    // i.e. after recordingBlob has been built.
-    function stopRecordingAndWait(){
-      return new Promise(resolve => {
-        if (!mediaRecorder || mediaRecorder.state === 'inactive') return resolve();
-        const previousOnStop = mediaRecorder.onstop;
-        mediaRecorder.onstop = (e) => {
-          if (previousOnStop) previousOnStop(e);
-          resolve();
-        };
-        stopRecording();
-      });
+      micLabel.textContent = 'Start reading';
+      micSub.textContent = 'Tap to begin';
+      micBtn.setAttribute('aria-label', 'Start reading');
     }
 
     micBtn.addEventListener('click', () => {
       if (mode === 'manual'){
-        if (listening){
-          stopListening();
-          if (isRecording) stopRecording();
-        } else {
-          if (consentConfirmed) startRecording();
-          startListening();
-        }
+        if (listening) stopListening();
+        else startListening();
         return;
       }
-      if (isRecording){
-        stopRecording();
+      if (autoPlaying){
+        stopAutoplay();
+        micIcon.className = 'bx bx-play';
+        micLabel.textContent = 'Start reading';
+        micSub.textContent = 'Tap to continue';
+        micBtn.setAttribute('aria-label', 'Start reading');
       } else {
-        startRecording();
+        startAutoplay();
+        micIcon.className = 'bx bx-pause';
+        micLabel.textContent = 'Pause reading';
+        micSub.textContent = 'Tap to pause';
+        micBtn.setAttribute('aria-label', 'Pause reading');
       }
     });
 
-    // CHANGED: re-record now also throws away the old clip
-    rerecordChip.addEventListener('click', () => {
-      recordingBlob = null;
-      recordedChunks = [];
-      rerecordChip.classList.remove('show');
-      setMicIdle();
+    acceptWordBtn.addEventListener('click', () => {
+      const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
+      if (!targetEl) return;
+      everUsedManual = true;
+      acceptWordBtn.classList.remove('show');
+      markTrickyBtn.classList.remove('show');
+      targetEl.classList.add('correct-flash');
+      setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
+      setWord(wordIndex + 1);
     });
+
+    markTrickyBtn.addEventListener('click', flagStuckWord);
 
     setMicIdle();
     applyFontSize();
@@ -1283,34 +1199,49 @@
          at a pace based on word length, so the student
          can follow along with their eyes.
        - Manual: the mic listens for the student's voice using the Web
-         Speech API. The progress only moves forward once the spoken word
-         matches the highlighted word. If the student is stuck on a word
-         for too long, it gets flagged on the page and logged to the
-         struggle map, then reading moves on to the next word.
+         Speech API. Clear matches advance automatically. Unclear speech
+         or silence never marks a word wrong; the student chooses whether
+         to confirm it or mark it for review.
     ===================================================================== */
     const modeToggle = document.getElementById('modeToggle');
     const listenStatusEl = document.getElementById('listenStatus');
-    const hintTextEl = document.getElementById('hintText');
+    const modeHintEl = document.getElementById('modeHint');
+    const manualModeButton = modeToggle.querySelector('.mode-btn[data-mode="manual"]');
+    const manualModeSupported = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    manualModeButton.disabled = !manualModeSupported;
+    manualModeButton.title = manualModeSupported
+      ? 'Use live speech recognition while reading aloud. ReadPilot does not save audio.'
+      : 'Manual mode needs speech recognition, available in Chrome or Edge.';
 
     const HINTS = {
-      automatic: 'Follow the plane as it moves through the story, or use the arrows',
-      manual: 'Tap the mic and read the highlighted word out loud'
+      automatic: 'Automatic advances the highlight for you; use arrows or tap a word to control it.',
+      manual: 'Read aloud while browser speech recognition follows each word. ReadPilot saves progress, not audio.'
     };
 
     function setMode(newMode){
+      if (newMode === 'manual' && !manualModeSupported) {
+        showToast('Manual mode needs speech recognition, available in Chrome or Edge.');
+        return;
+      }
       mode = newMode;
-      if (newMode === 'manual') everUsedManual = true;
       stopAutoplay();
       if (listening) stopListening();
-      if (isRecording) stopRecording();
 
-      document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
-      if (hintTextEl) hintTextEl.textContent = HINTS[mode];
+      micWrap.classList.toggle('manual-mode', mode === 'manual');
+      document.querySelectorAll('.mode-btn').forEach(b => {
+        const isActive = b.dataset.mode === mode;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      });
+      modeHintEl.textContent = HINTS[mode] + (manualModeSupported
+        ? ''
+        : ' Manual mode is unavailable in this browser; try Chrome or Edge.');
       listenStatusEl.textContent = '';
 
       if (mode === 'manual'){
-        micLabel.textContent = 'Record My Reading';
+        micLabel.textContent = IS_STUDENT_READER ? 'Start reading' : 'Start listening';
         micSub.textContent = 'Tap to start listening';
+        micBtn.setAttribute('aria-label', IS_STUDENT_READER ? 'Start reading' : 'Start listening');
       } else {
         setMicIdle();
       }
@@ -1370,9 +1301,18 @@
     function consonantSignature(word){
       return word.replace(/[aeiou]/g, '').replace(/(.)\1+/g, '$1');
     }
+    function accentKey(word){
+      return word
+        .replace(/th/g, 't')
+        .replace(/[vw]/g, 'w')
+        .replace(/[rl]/g, 'r')
+        .replace(/ph/g, 'f')
+        .replace(/ck/g, 'k');
+    }
     function soundsLikeMatch(spoken, target){
       if (!spoken || !target) return false;
       if (spoken === target) return true;
+      if (accentKey(spoken) === accentKey(target)) return true;
       const shorter = Math.min(spoken.length, target.length);
       const longer = Math.max(spoken.length, target.length);
       if (shorter >= 4 && shorter / longer >= 0.8 && editDistance(spoken, target) <= 1) return true;
@@ -1392,44 +1332,72 @@
         showToast("This browser can't listen for pronunciation here.");
         return;
       }
-      recognition.lang = 'en-US';
+      recognition.lang = speechLanguageEl.value;
       recognition.continuous = true;
       recognition.interimResults = false;
 
-      recognition.onresult = handleRecognitionResult;
-      recognition.onerror = (e) => {
-        if (e.error === 'no-speech' || e.error === 'aborted') return;
-        if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
-          showToast('Microphone access was blocked. Please allow it to listen.');
+      const activeRecognition = recognition;
+      activeRecognition.onresult = handleRecognitionResult;
+      activeRecognition.onerror = (e) => {
+        if (e.error === 'no-speech'){
+          listenStatusEl.textContent = 'I haven’t heard a word yet. Try again; silence is not marked incorrect.';
+          return;
+        }
+        if (e.error === 'aborted') return;
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture'){
+          showToast(e.error === 'audio-capture'
+            ? 'No microphone input was detected. Check that the microphone is connected and working.'
+            : 'Microphone access was blocked. Please allow it to listen.');
+          stopListening();
+          return;
+        }
+        if (e.error === 'network' || e.error === 'language-not-supported'){
+          showToast('Speech recognition is unavailable for this voice option. Choose another option or try again.');
           stopListening();
         }
       };
-      recognition.onend = () => {
+      activeRecognition.onend = () => {
         // Some browsers stop recognition periodically on their own; restart
         // seamlessly as long as the student is still in listening mode.
-        if (listening){
-          try { recognition.start(); } catch (e) { /* ignore transient restart errors */ }
+        if (listening && recognition === activeRecognition){
+          clearTimeout(recognitionRestartTimer);
+          recognitionRestartTimer = setTimeout(() => {
+            if (!listening || recognition !== activeRecognition) return;
+            try {
+              activeRecognition.start();
+            } catch (e) {
+              showToast("Couldn't restart listening. Tap the microphone to try again.");
+              stopListening();
+            }
+          }, 250);
         }
       };
 
+      listening = true;
       try {
-        recognition.start();
+        activeRecognition.start();
       } catch (err) {
+        listening = false;
+        recognition = null;
         showToast("Couldn't start listening. Please try again.");
         return;
       }
 
-      listening = true;
       micBtn.classList.add('recording');
       micIcon.className = 'bx bx-stop';
       micLabel.textContent = 'Listening\u2026';
       micSub.textContent = 'Tap to stop';
+      micBtn.setAttribute('aria-label', 'Stop listening');
       resetStuckTimer();
     }
 
     function stopListening(){
       listening = false;
       clearStuckTimer();
+      clearTimeout(recognitionRestartTimer);
+      recognitionRestartTimer = null;
+      acceptWordBtn.classList.remove('show');
+      markTrickyBtn.classList.remove('show');
       if (recognition){
         recognition.onend = null;
         try { recognition.stop(); } catch (e) { /* already stopped */ }
@@ -1437,24 +1405,48 @@
       }
       micBtn.classList.remove('recording');
       micIcon.className = 'bx bx-microphone';
-      micLabel.textContent = 'Record My Reading';
+      micLabel.textContent = IS_STUDENT_READER ? 'Start reading' : 'Start listening';
       micSub.textContent = 'Tap to start listening';
+      micBtn.setAttribute('aria-label', IS_STUDENT_READER ? 'Start reading' : 'Start listening');
       listenStatusEl.textContent = '';
     }
 
     function handleRecognitionResult(event){
       const spokenWords = [];
+      let heardUnclearSpeech = false;
       for (let i = event.resultIndex; i < event.results.length; i++){
         const result = event.results[i];
         if (!result.isFinal) continue;
+        const confidence = result[0].confidence;
+        if (Number.isFinite(confidence) && confidence > 0 && confidence < 0.35){
+          heardUnclearSpeech = true;
+          continue;
+        }
         spokenWords.push(...result[0].transcript.trim().split(/\s+/).map(normalizeWord).filter(Boolean));
       }
-      if (!spokenWords.length) return;
+      if (!spokenWords.length){
+        if (heardUnclearSpeech){
+          listenStatusEl.textContent = 'I heard that unclearly. Please try again; it won’t count as incorrect.';
+          acceptWordBtn.classList.add('show');
+          markTrickyBtn.classList.add('show');
+          resetStuckTimer();
+        }
+        return;
+      }
+      everUsedManual = true;
       listenStatusEl.textContent = 'Heard: "' + spokenWords.join(' ') + '"';
 
       for (const spokenWord of spokenWords){
         const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
-        if (!targetEl || !soundsLikeMatch(spokenWord, normalizeWord(targetEl.textContent))) break;
+        if (!targetEl) break;
+        if (!soundsLikeMatch(spokenWord, normalizeWord(targetEl.textContent))){
+          listenStatusEl.textContent = 'Heard "' + spokenWord + '". Try the highlighted word again; it won’t be marked incorrect.';
+          acceptWordBtn.classList.add('show');
+          markTrickyBtn.classList.add('show');
+          break;
+        }
+        acceptWordBtn.classList.remove('show');
+        markTrickyBtn.classList.remove('show');
         targetEl.classList.add('correct-flash');
         setTimeout(() => targetEl.classList.remove('correct-flash'), 600);
         setWord(wordIndex + 1);
@@ -1463,26 +1455,37 @@
 
     function resetStuckTimer(){
       clearStuckTimer();
-      stuckTimer = setTimeout(flagStuckWord, STUCK_MS);
+      stuckTimer = setTimeout(promptRetry, STUCK_MS);
     }
     function clearStuckTimer(){
       if (stuckTimer){ clearTimeout(stuckTimer); stuckTimer = null; }
     }
+    function promptRetry(){
+      if (!listening) return;
+      listenStatusEl.textContent = 'Still listening. Try again, confirm you said it correctly, or mark it for review.';
+      acceptWordBtn.classList.add('show');
+      markTrickyBtn.classList.add('show');
+      resetStuckTimer();
+    }
+
     function flagStuckWord(){
-      const words = sentenceWrap.querySelectorAll('.word');
-      const targetEl = words[wordIndex];
-      if (targetEl){
-        targetEl.classList.add('struggled');
-        const cleanWord = normalizeWord(targetEl.textContent);
-        addStruggleWord(targetEl.textContent);
-        sessionStruggles.push({ word: cleanWord, line: lineIndex + 1 });
-        showToast('Marked "' + cleanWord + '" as tricky — added to the struggle map');
-      }
+      const targetEl = sentenceWrap.querySelectorAll('.word')[wordIndex];
+      if (!targetEl) return;
+      everUsedManual = true;
+      targetEl.classList.add('struggled');
+      const cleanWord = normalizeWord(targetEl.textContent);
+      addStruggleWord(targetEl.textContent);
+      sessionStruggles.push({ word: cleanWord, line: lineIndex + 1 });
+      acceptWordBtn.classList.remove('show');
+      markTrickyBtn.classList.remove('show');
+      showToast('Marked "' + cleanWord + '" for review');
       setWord(wordIndex + 1);
     }
 
     /* ---------- Struggle map (persists across sessions on this device) ---------- */
-    const STRUGGLE_KEY = 'readpilot-struggle-map';
+    const STRUGGLE_KEY = IS_STUDENT_READER
+      ? 'readpilot-struggle-map-student-' + (session.studentId || 'unknown')
+      : 'readpilot-struggle-map';
 
     function loadStruggleMap(){
       try {

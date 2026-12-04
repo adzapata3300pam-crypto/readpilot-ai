@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script src="student-stories.js"></script>
 <script>
 (function () {
   try {
@@ -129,6 +130,11 @@
   .empty-grid{grid-column:1/-1;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:50px 20px;text-align:center;color:var(--muted);}
   .empty-grid .bx{font-size:34px;color:var(--green);margin-bottom:10px;display:block;}
   .empty-grid b{color:#16281d;display:block;font-size:15px;margin-bottom:4px;}
+  .assignment-monitor-notice{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:0 0 18px;padding:17px 20px;border:1px solid var(--green);border-radius:16px;background:var(--green-light);}
+  .assignment-monitor-notice[hidden]{display:none;}
+  .assignment-monitor-notice h2{margin:0 0 4px;color:var(--green-dark);font:700 15px 'Poppins',sans-serif;}
+  .assignment-monitor-notice p{margin:0;color:var(--ink);font-size:13px;font-weight:700;line-height:1.5;}
+  .assignment-monitor-notice .btn-primary{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;text-decoration:none;}
 
   /* ---------- Upload tab ---------- */
   .dropzone{
@@ -233,7 +239,7 @@
     backdrop-filter:blur(2px);
     z-index:2;
   }
-  html[data-theme="dark"] .res-modal .modal-close{background:rgba(22,34,27,0.8);}
+  html[data-theme="dark"] .res-modal .modal-close{background:rgba(36,39,42,0.9);}
 
   /* Illustrated cover banner — a small themed scene generated per story,
      sits flush with the modal's rounded top corners since the modal now
@@ -341,6 +347,7 @@
   @media (max-width:700px){
     .res-search{width:100%;}
     .res-controls{flex-direction:column;align-items:stretch;}
+    .assignment-monitor-notice{align-items:flex-start;flex-direction:column;}
   }
 
   /* ---------- Student picker modal ---------- */
@@ -352,6 +359,8 @@
   .sp-section-filter{margin-bottom:10px;}
   .sp-section-filter label{display:block;margin-bottom:5px;font-size:11px;font-weight:800;color:var(--muted);}
   .sp-section-filter select{width:100%;}
+  .sp-select-all{width:100%;min-height:38px;margin-top:8px;padding:7px 12px;}
+  .sp-select-all[hidden]{display:none;}
   .sp-search svg{width:15px;height:15px;color:var(--muted);flex-shrink:0;}
   .sp-search input{border:none;outline:none;background:transparent;font-family:inherit;font-size:13.5px;color:var(--ink);width:100%;}
   .sp-list{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow-y:auto;margin-bottom:6px;}
@@ -385,6 +394,19 @@
   .sp-book-context{
     display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:16px;
   }
+  .section-assignment-modal{max-width:560px;}
+  .section-assignment-list{display:flex;flex-direction:column;gap:8px;max-height:min(55vh,460px);overflow-y:auto;}
+  .section-assignment-book{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 14px;
+    border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;
+    cursor:pointer;transition:border-color .12s ease,background .12s ease;
+  }
+  .section-assignment-book:hover{border-color:var(--green);background:var(--green-light);}
+  .section-assignment-book-info{min-width:0;}
+  .section-assignment-book-title{display:block;font-size:13px;font-weight:800;}
+  .section-assignment-book-meta{display:block;margin-top:3px;color:var(--muted);font-size:11px;font-weight:700;}
+  .section-assignment-book .bx{flex-shrink:0;color:var(--green-dark);font-size:18px;}
+  .section-assignment-footer{display:flex;justify-content:flex-end;margin-top:14px;}
   .sp-book-context .bx{font-size:18px;color:var(--green-dark);flex-shrink:0;}
   .sp-book-context .t{font-size:12.5px;font-weight:700;color:#16281d;}
   html[data-theme="dark"] .sp-book-context .t{color:var(--ink);}
@@ -541,7 +563,6 @@
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 
@@ -563,6 +584,16 @@
         </button>
       </div>
     </div>
+
+    <section class="assignment-monitor-notice" id="sectionAssignmentNotice" role="status" aria-live="polite" aria-labelledby="assignmentNoticeTitle" hidden>
+      <div>
+        <h2 id="assignmentNoticeTitle">Reading assigned</h2>
+        <p id="assignmentNoticeMessage"></p>
+      </div>
+      <a class="btn-primary" id="monitorSectionLink" href="classroom-admin.php">
+        <i class="bx bx-pulse" aria-hidden="true"></i> View live activity
+      </a>
+    </section>
 
     <div class="panel">
       <div class="res-controls">
@@ -792,6 +823,29 @@
     </div>
   </dialog>
 
+  <!-- ============ SECTION READING PICKER ============ -->
+  <div class="overlay" id="sectionAssignmentOverlay">
+    <div class="modal section-assignment-modal" role="dialog" aria-modal="true" aria-labelledby="sectionAssignmentTitle">
+      <button class="modal-close" id="sectionAssignmentClose" type="button" aria-label="Close reading picker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+      <div class="modal-head" style="padding-right:0;">
+        <div>
+          <h2 id="sectionAssignmentTitle">Choose a reading</h2>
+          <div class="sub" id="sectionAssignmentSubtitle">Choose a resource to assign to your section.</div>
+        </div>
+      </div>
+      <div class="sp-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" id="sectionAssignmentSearch" placeholder="Search readings..." aria-label="Search readings">
+      </div>
+      <div class="section-assignment-list" id="sectionAssignmentList" aria-live="polite"></div>
+      <div class="section-assignment-footer">
+        <button class="btn-secondary" id="sectionAssignmentCancel" type="button" style="padding:9px 16px;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ STUDENT PICKER MODAL ============ -->
   <div class="overlay" id="spOverlay">
     <div class="modal student-picker-modal">
@@ -813,6 +867,8 @@
         <select class="sort-select" id="spSectionFilter">
           <option value="all">All Sections</option>
         </select>
+        <button class="btn-secondary sp-select-all" id="spSelectSectionBtn" type="button" hidden>Select entire section</button>
+        <button class="btn-secondary sp-select-all" id="spSelectAllBtn" type="button" hidden>Select all visible students</button>
       </div>
       <div class="sp-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
@@ -912,14 +968,29 @@
       { id: 8, title: "The Grumpy Garden Gnome", author: "Nora Bell", genre: "Fantasy", level: "Grade 3", lexile: "440L", words: 640, desc: "A gnome who dislikes visitors learns the value of good company.", tags: ["Fiction","Fantasy","Humor"], assigned: 4 }
     ];
 
-    fetch('student-api.php?view=resources').then(response => response.json()).then(result => {
+    const assignmentParams = new URLSearchParams(window.location.search);
+    const requestedAssignmentSection = assignmentParams.get('assign_section') || '';
+    const requestedAssignmentSectionId = Number(assignmentParams.get('assign_section_id') || 0);
+    const startSectionAssignment = assignmentParams.get('start_section_assignment') === '1';
+
+    fetch('student-api.php?view=resources').then(response => response.json().then(result => {
+      if (!response.ok) throw new Error(result.error || 'Unable to load readings.');
+      return result;
+    })).then(result => {
       if (Array.isArray(result.resources)) {
         LIBRARY = result.resources;
         buildGenreFilter();
         renderLibrary();
         openRequestedResource();
+        openRequestedSectionAssignment();
+      } else if (startSectionAssignment) {
+        showToast('Unable to load readings. Refresh the page and try again.');
       }
-    }).catch(() => {});
+    }).catch(error => {
+      if (startSectionAssignment) {
+        showToast(error.message || 'Unable to load readings. Refresh the page and try again.');
+      }
+    });
 
     let UPLOADED_FILES = []; // { id, name, sizeLabel, ext, status }
     let URL_RESOURCES = [];  // { id, title, source, words }
@@ -1170,109 +1241,7 @@
        paces one sentence at a time). Swap for real fetched/uploaded
        content when wiring up a backend.
     ===================================================================== */
-    const STORY_TEXT = {
-      1: [
-        "A lion was asleep in the forest one quiet afternoon.",
-        "A tiny mouse scurried across his paw and woke him up.",
-        "The lion opened one eye and let out an angry roar.",
-        "He grabbed the mouse in his big paw, ready to eat him.",
-        "\u201CPlease let me go,\u201D squeaked the mouse. \u201COne day I might help you too.\u201D",
-        "The lion laughed at the idea, but he let the little mouse go free.",
-        "A few days later, the lion got tangled in a hunter's net.",
-        "He roared and roared, but the ropes only pulled tighter.",
-        "The tiny mouse heard him and came running as fast as he could.",
-        "With his sharp little teeth, the mouse chewed through the ropes and set the lion free.",
-        "\u201CYou laughed when I said I could help you,\u201D said the mouse with a smile.",
-        "\u201CNow you know that even the smallest friend can make the biggest difference.\u201D"
-      ],
-      2: [
-        "Every night before bed, Mira looked up at the twinkling stars.",
-        "She dreamed of flying past the moon in her very own rocket ship.",
-        "One night, her toy rocket began to glow with a soft blue light.",
-        "\u201CClimb aboard,\u201D it whispered, \u201Cand I will take you on a journey.\u201D",
-        "Mira hopped in, and the little rocket zoomed straight through her window.",
-        "They flew past clouds shaped like cotton candy and stars that sparkled like diamonds.",
-        "\u201CLook!\u201D said Mira. \u201CThat glowing circle must be the moon!\u201D",
-        "The rocket landed softly on the moon's silver, bumpy ground.",
-        "Mira bounced in giant leaps, laughing as she floated with each step.",
-        "Before the sun came up, the rocket carried her gently back home.",
-        "Mira climbed into bed, smiling, already dreaming of her next journey to the stars."
-      ],
-      3: [
-        "Once there were three little pigs who each built a home of their own.",
-        "The first pig built his house out of straw because it was quick and easy.",
-        "The second pig built his house out of sticks, a little stronger than straw.",
-        "The third pig worked hard and built his house out of bricks.",
-        "One day, a hungry wolf came knocking at the door of the straw house.",
-        "\u201CLittle pig, little pig, let me come in!\u201D the wolf called out.",
-        "\u201CNot by the hair on my chinny chin chin!\u201D the pig answered.",
-        "So the wolf huffed and puffed and blew the straw house down.",
-        "The pig ran to his brother's stick house, but the wolf blew that down too.",
-        "Both pigs ran to their brother's brick house and slammed the door shut.",
-        "The wolf huffed and puffed with all his might, but the brick house did not budge.",
-        "The three little pigs lived safely together, proud that hard work had kept them safe."
-      ],
-      4: [
-        "Dark clouds rolled in just as Ms. Ortiz's class lined up for recess.",
-        "\u201CNo outside time today,\u201D she announced, and everyone groaned in disappointment.",
-        "But then Ms. Ortiz smiled and pulled a big box of blankets from the closet.",
-        "\u201CLet's build the biggest indoor fort this classroom has ever seen,\u201D she said.",
-        "The students pushed desks together and draped blankets over the tops like a roof.",
-        "They grabbed flashlights and crawled inside, giggling at their cozy new hideout.",
-        "Rain tapped softly on the windows while the class read stories by flashlight.",
-        "Someone started a game of shadow puppets on the blanket wall.",
-        "By the time the rain stopped, nobody even remembered they had missed recess.",
-        "\u201CBest rainy day ever,\u201D said one student, and everyone else agreed."
-      ],
-      5: [
-        "A butterfly's life begins as a tiny egg laid on the leaf of a plant.",
-        "After a few days, a small caterpillar hatches and starts eating right away.",
-        "The caterpillar eats leaves nonstop, growing bigger and bigger every day.",
-        "When it is big enough, the caterpillar forms a hard shell called a chrysalis.",
-        "Inside the chrysalis, something amazing is happening that we cannot see.",
-        "The caterpillar's body slowly changes shape over one to two weeks.",
-        "Finally, the chrysalis splits open and a butterfly climbs out.",
-        "At first its wings are wet and folded, so it waits patiently for them to dry.",
-        "Once its wings are dry and strong, the butterfly opens them wide.",
-        "It flutters into the air, ready to visit flowers and start the cycle again."
-      ],
-      6: [
-        "In a faraway kingdom lived a knight named Sir Cedric who carried no sword.",
-        "Instead of a sword, Cedric carried a satchel filled with bread and bandages.",
-        "Other knights laughed and asked how he planned to face dragons without a blade.",
-        "\u201CI would rather make a friend than make an enemy,\u201D Cedric always replied.",
-        "One day, a dragon was spotted circling the village, and everyone panicked.",
-        "While other knights sharpened their swords, Cedric walked calmly toward the dragon's cave.",
-        "Inside, he found the dragon curled up, whimpering with a thorn stuck in its paw.",
-        "Cedric gently pulled the thorn free and wrapped the paw with a soft bandage.",
-        "The grateful dragon nuzzled Cedric and never bothered the village again.",
-        "From that day on, the kingdom knew that kindness could be the strongest armor of all."
-      ],
-      7: [
-        "Our solar system is made up of the sun and everything that orbits around it.",
-        "The sun is a giant star that gives us light and warmth every day.",
-        "Closest to the sun is Mercury, a small and extremely hot planet.",
-        "Next comes Venus, wrapped in thick clouds that trap in heat.",
-        "Earth is the third planet, and the only one we know that has life.",
-        "Mars, the red planet, is covered in rusty-colored dust and rocky canyons.",
-        "Beyond Mars is Jupiter, the largest planet, with a giant storm called the Great Red Spot.",
-        "Saturn is famous for the beautiful rings of ice and rock that circle around it.",
-        "Uranus and Neptune are icy blue planets far out at the edge of the solar system.",
-        "Together, these planets travel around the sun in paths called orbits, again and again."
-      ],
-      8: [
-        "In a small garden behind an old cottage lived a gnome named Pip.",
-        "Pip did not like visitors, and he definitely did not like noise.",
-        "\u201CShoo! Go away!\u201D he would grumble whenever birds landed near his flower beds.",
-        "One rainy morning, Pip found a shivering baby rabbit hiding under his favorite mushroom.",
-        "He crossed his arms and grumbled, but the rabbit looked up with big, scared eyes.",
-        "With a heavy sigh, Pip made a tiny blanket out of a fallen leaf.",
-        "He set out a thimble of water and a few crumbs of bread.",
-        "Slowly, the rabbit stopped shivering and hopped closer to say thank you.",
-        "To his surprise, Pip found himself smiling for the first time in years.",
-        "From then on, Pip's garden was always open to any creature who needed a little kindness."
-      ]
-    };
+    const STORY_TEXT = window.READPILOT_STORIES;
 
     function escapeHtml(value){
       return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -1896,8 +1865,8 @@
        - 'quiz' mode ("Take Quiz" buttons, and launching a saved custom
          quiz): pick exactly one student, then jumps into quiz.php for
          them, using that resource's custom quiz if one has been created.
-       Swap STUDENTS for a shared roster / API response when wiring up a
-       backend so this list always matches the Students page.
+       The roster comes from the teacher API so assignments stay aligned
+       with the current classroom students.
     ===================================================================== */
     let STUDENTS = [];
     let studentRosterLoading = true;
@@ -1907,7 +1876,7 @@
       return result;
     })).then(result => {
       if (Array.isArray(result.students)) {
-        STUDENTS = result.students.map(student => ({
+        STUDENTS = result.students.filter(student => student.status !== 'inactive').map(student => ({
           id: Number(student.id),
           name: student.name,
           grade: student.section,
@@ -1919,12 +1888,32 @@
       }
       studentRosterLoading = false;
       if(spPendingBook){
+        if (spAssignWholeSection) {
+          const sectionStudents = STUDENTS.filter(student =>
+            student.grade === requestedAssignmentSection
+          );
+          if (!sectionStudents.length) {
+            closeStudentPicker();
+            showToast('No active students found in ' + requestedAssignmentSection + '.');
+            return;
+          }
+          spSectionFilter = requestedAssignmentSection;
+          spSelected = new Set(sectionStudents.map(student => student.id));
+        } else if (
+          spMode === 'multi' &&
+          spSectionFilter === 'all' &&
+          requestedAssignmentSection &&
+          STUDENTS.some(student => student.grade === requestedAssignmentSection)
+        ) {
+          spSectionFilter = requestedAssignmentSection;
+        }
         populateStudentSectionFilter();
         renderStudentPicker();
       }
     }).catch(error => {
       studentRosterLoading = false;
-      if(spPendingBook) renderStudentPicker();
+      if(spPendingBook && spAssignWholeSection) closeStudentPicker();
+      else if(spPendingBook) renderStudentPicker();
       showToast(error.message || 'Unable to load students');
     });
 
@@ -1936,11 +1925,119 @@
     const spListEl = document.getElementById('spList');
     const spConfirmBtn = document.getElementById('spConfirmBtn');
     const spCountEl = document.getElementById('spCount');
+    const spSelectSectionBtn = document.getElementById('spSelectSectionBtn');
+    const spSelectAllBtn = document.getElementById('spSelectAllBtn');
+    const sectionAssignmentOverlay = document.getElementById('sectionAssignmentOverlay');
+    const sectionAssignmentList = document.getElementById('sectionAssignmentList');
+    const sectionAssignmentSearch = document.getElementById('sectionAssignmentSearch');
+    const sectionAssignmentNotice = document.getElementById('sectionAssignmentNotice');
+    const assignmentNoticeMessage = document.getElementById('assignmentNoticeMessage');
+    const monitorSectionLink = document.getElementById('monitorSectionLink');
     let spSelected = new Set();
     let spMode = 'multi';
     let spPendingBook = null;
+    let spAssignWholeSection = false;
     let spSearchTerm = '';
     let spSectionFilter = 'all';
+    let sectionAssignmentSearchTerm = '';
+
+    function renderSectionAssignmentChoices(){
+      const searchTerm = sectionAssignmentSearchTerm.trim().toLowerCase();
+      const books = LIBRARY.filter(book =>
+        !searchTerm || [book.title, book.author, book.genre].some(value =>
+          String(value || '').toLowerCase().includes(searchTerm)
+        )
+      );
+      sectionAssignmentList.replaceChildren();
+      if (!books.length) {
+        const empty = document.createElement('div');
+        empty.className = 'sp-empty';
+        empty.textContent = LIBRARY.length
+          ? 'No readings match that search.'
+          : 'There are no readings available. Add a resource first.';
+        sectionAssignmentList.appendChild(empty);
+        return;
+      }
+
+      books.forEach(book => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'section-assignment-book';
+        const info = document.createElement('span');
+        info.className = 'section-assignment-book-info';
+        const title = document.createElement('span');
+        title.className = 'section-assignment-book-title';
+        title.textContent = book.title;
+        const meta = document.createElement('span');
+        meta.className = 'section-assignment-book-meta';
+        meta.textContent = [book.genre, resourceDifficulty(book), book.lexile].filter(Boolean).join(' · ');
+        info.append(title, meta);
+        const icon = document.createElement('i');
+        icon.className = 'bx bx-chevron-right';
+        icon.setAttribute('aria-hidden', 'true');
+        button.append(info, icon);
+        button.addEventListener('click', () => {
+          sectionAssignmentOverlay.classList.remove('open');
+          openStudentPicker(book, 'multi', true);
+        });
+        sectionAssignmentList.appendChild(button);
+      });
+    }
+
+    function openRequestedSectionAssignment(){
+      if (!startSectionAssignment) return;
+      if (!requestedAssignmentSection) {
+        showToast('Choose a section before assigning a reading.');
+        return;
+      }
+      document.querySelector('#resTabs .tab[data-tab="library"]').click();
+      sectionAssignmentSearchTerm = '';
+      sectionAssignmentSearch.value = '';
+      document.getElementById('sectionAssignmentTitle').textContent =
+        'Choose a reading for ' + requestedAssignmentSection;
+      document.getElementById('sectionAssignmentSubtitle').textContent =
+        'Choose a resource to assign to every active student in this section.';
+      renderSectionAssignmentChoices();
+      sectionAssignmentOverlay.classList.add('open');
+    }
+
+    function closeSectionAssignment(){
+      sectionAssignmentOverlay.classList.remove('open');
+    }
+
+    function showSectionAssignmentNotice(book, result){
+      if (!startSectionAssignment || !Number.isSafeInteger(requestedAssignmentSectionId) || requestedAssignmentSectionId < 1) {
+        return;
+      }
+
+      const assignedCount = Number(result.assigned_count) || 0;
+      const alreadyAssignedCount = Number(result.already_assigned_count) || 0;
+      const totalCount = assignedCount + alreadyAssignedCount;
+      const assignmentSummary = assignedCount
+        ? `Assigned "${book.title}" to ${assignedCount} ${assignedCount === 1 ? 'student' : 'students'}`
+        : `"${book.title}" was already assigned to all ${totalCount} selected students`;
+      const alreadySummary = assignedCount && alreadyAssignedCount
+        ? `; ${alreadyAssignedCount} already had it`
+        : '';
+      assignmentNoticeMessage.textContent =
+        assignmentSummary + alreadySummary + '. Students can start it from My Readings. Live activity appears in Classroom Access.';
+
+      const monitorUrl = new URL('classroom-admin.php', window.location.href);
+      monitorUrl.searchParams.set('section_id', String(requestedAssignmentSectionId));
+      monitorSectionLink.href = monitorUrl.toString();
+      sectionAssignmentNotice.hidden = false;
+      sectionAssignmentNotice.scrollIntoView({behavior:'smooth', block:'start'});
+    }
+
+    sectionAssignmentSearch.addEventListener('input', () => {
+      sectionAssignmentSearchTerm = sectionAssignmentSearch.value;
+      renderSectionAssignmentChoices();
+    });
+    document.getElementById('sectionAssignmentClose').addEventListener('click', closeSectionAssignment);
+    document.getElementById('sectionAssignmentCancel').addEventListener('click', closeSectionAssignment);
+    sectionAssignmentOverlay.addEventListener('click', event => {
+      if (event.target === sectionAssignmentOverlay) closeSectionAssignment();
+    });
 
     function populateStudentSectionFilter(){
       const select = document.getElementById('spSectionFilter');
@@ -1952,11 +2049,29 @@
       select.value = spSectionFilter;
     }
 
-    function renderStudentPicker(){
-      const list = STUDENTS.filter(s =>
+    function filteredStudentsForPicker(){
+      return STUDENTS.filter(s =>
         (spSectionFilter === 'all' || s.grade === spSectionFilter) &&
         (!spSearchTerm || s.name.toLowerCase().includes(spSearchTerm))
       );
+    }
+
+    function renderStudentPicker(){
+      const list = filteredStudentsForPicker();
+      document.getElementById('spSectionFilter').disabled = spAssignWholeSection;
+      const allVisibleSelected = list.length > 0 && list.every(s => spSelected.has(s.id));
+      const sectionStudents = spSectionFilter === 'all'
+        ? []
+        : STUDENTS.filter(s => s.grade === spSectionFilter);
+      const allSectionSelected = sectionStudents.length > 0 && sectionStudents.every(s => spSelected.has(s.id));
+      spSelectSectionBtn.hidden = spMode !== 'multi' || spSectionFilter === 'all';
+      spSelectSectionBtn.disabled = studentRosterLoading || sectionStudents.length === 0;
+      spSelectSectionBtn.textContent = allSectionSelected
+        ? `Clear ${spSectionFilter} selection`
+        : `Select all in ${spSectionFilter}`;
+      spSelectAllBtn.hidden = spMode !== 'multi';
+      spSelectAllBtn.disabled = studentRosterLoading || list.length === 0;
+      spSelectAllBtn.textContent = allVisibleSelected ? 'Clear visible selection' : 'Select all visible students';
       if(studentRosterLoading){
         spListEl.innerHTML = `<div class="sp-empty">Loading students...</div>`;
       } else if (!list.length){
@@ -1973,7 +2088,7 @@
               <div class="sp-name">${s.name}</div>
               <div class="sp-grade">${s.grade}</div>
               <div class="sp-level-row"><span class="difficulty-pill ${difficultyClass(recommendedLevel)}">Suggested: ${recommendedLevel}</span><small>${s.sessions} sessions · ${s.wpm} WPM · ${s.accuracy}% accuracy</small></div>
-              ${tooChallenging ? `<div class="sp-grade">This ${selectedLevel} title is above the suggested level.</div>` : ''}
+              ${tooChallenging ? `<div class="sp-grade">Above the suggested level. Teacher override is allowed.</div>` : ''}
             </div>
             <div class="sp-check">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
@@ -1982,11 +2097,6 @@
         }).join('');
         spListEl.querySelectorAll('.sp-row').forEach(row => {
           row.addEventListener('click', () => {
-            const student = STUDENTS.find(item => item.id === Number(row.dataset.id));
-            if(student && spPendingBook && DIFFICULTY_ORDER[resourceDifficulty(spPendingBook)] > DIFFICULTY_ORDER[studentDifficulty(student)]){
-              showToast(`${student.name} is currently recommended for ${studentDifficulty(student)} reading. Choose a ${studentDifficulty(student)} resource first.`);
-              return;
-            }
             toggleStudent(Number(row.dataset.id));
           });
         });
@@ -2006,16 +2116,31 @@
       renderStudentPicker();
     }
 
-    function openStudentPicker(book, mode){
+    function openStudentPicker(book, mode, assignRequestedSection = false){
       if (mode === 'quiz' && !hasQuizFor(book)){
         notifyNoQuiz(book);
         return;
       }
+      const requestedSectionStudents = STUDENTS.filter(student =>
+        student.grade === requestedAssignmentSection
+      );
+      if (assignRequestedSection && !studentRosterLoading && !requestedSectionStudents.length) {
+        showToast('No active students found in ' + requestedAssignmentSection + '.');
+        return;
+      }
+
       spPendingBook = book;
       spMode = mode;
-      spSelected = new Set();
+      spAssignWholeSection = assignRequestedSection;
+      spSelected = assignRequestedSection && !studentRosterLoading
+        ? new Set(requestedSectionStudents.map(student => student.id))
+        : new Set();
       spSearchTerm = '';
-      spSectionFilter = 'all';
+      spSectionFilter = mode === 'multi' && (
+        requestedSectionStudents.length > 0 || (assignRequestedSection && studentRosterLoading)
+      )
+        ? requestedAssignmentSection
+        : 'all';
       document.getElementById('spSearch').value = '';
       populateStudentSectionFilter();
       document.getElementById('spBookTitle').textContent = book.title;
@@ -2025,7 +2150,11 @@
       document.getElementById('spSubtitle').textContent =
         mode === 'single' ? `Choose one student · this book is ${resourceDifficulty(book)}` :
         mode === 'quiz' ? 'Choose one student to take the quiz' :
-        'Select one or more students for this resource';
+        assignRequestedSection
+          ? (studentRosterLoading
+            ? `Preparing to assign this reading to ${requestedAssignmentSection}`
+            : `${spSelected.size} active ${spSelected.size === 1 ? 'student' : 'students'} in ${requestedAssignmentSection} selected. Confirm to assign.`)
+          : 'Select one or more students for this resource';
       renderStudentPicker();
       spOverlay.classList.add('open');
     }
@@ -2033,6 +2162,7 @@
     function closeStudentPicker(){
       spOverlay.classList.remove('open');
       spPendingBook = null;
+      spAssignWholeSection = false;
     }
 
     document.getElementById('spSearch').addEventListener('input', (e) => {
@@ -2043,18 +2173,37 @@
       spSectionFilter = e.target.value;
       renderStudentPicker();
     });
+    spSelectAllBtn.addEventListener('click', () => {
+      const visibleStudents = filteredStudentsForPicker();
+      if (!visibleStudents.length || spMode !== 'multi') return;
+      const shouldSelectAll = visibleStudents.some(student => !spSelected.has(student.id));
+      visibleStudents.forEach(student => {
+        if (shouldSelectAll) spSelected.add(student.id);
+        else spSelected.delete(student.id);
+      });
+      renderStudentPicker();
+    });
+    spSelectSectionBtn.addEventListener('click', () => {
+      if (spSectionFilter === 'all' || spMode !== 'multi') return;
+      const sectionStudents = STUDENTS.filter(student => student.grade === spSectionFilter);
+      const shouldSelectAll = sectionStudents.some(student => !spSelected.has(student.id));
+      sectionStudents.forEach(student => {
+        if (shouldSelectAll) spSelected.add(student.id);
+        else spSelected.delete(student.id);
+      });
+      renderStudentPicker();
+    });
     document.getElementById('spCloseBtn').addEventListener('click', closeStudentPicker);
     document.getElementById('spCancelBtn').addEventListener('click', closeStudentPicker);
     spOverlay.addEventListener('click', (e) => { if (e.target === spOverlay) closeStudentPicker(); });
 
-    spConfirmBtn.addEventListener('click', () => {
+    spConfirmBtn.addEventListener('click', async () => {
       if (!spPendingBook || spSelected.size === 0) return;
       const chosen = STUDENTS.filter(s => spSelected.has(s.id));
       const book = spPendingBook;
       const mode = spMode;
-      closeStudentPicker();
-
       if (mode === 'single'){
+        closeStudentPicker();
         // "Start Reading" flow — assign to the one chosen student, then
         // jump straight into a reading session for them.
         const student = chosen[0];
@@ -2085,22 +2234,54 @@
         showToast(`Starting "${book.title}" with ${student.name}`);
         window.location.href = 'reading.php';
       } else if (mode === 'quiz'){
+        closeStudentPicker();
         // "Take Quiz" flow — pick one student, then launch the quiz for
         // them, using a teacher-authored custom quiz when one exists.
         const student = chosen[0];
         showToast(`Starting the "${book.title}" quiz with ${student.name}`);
         startQuizFor(book, student);
       } else {
-        // "Assign" flow — can target several students at once, no navigation.
-        book.assigned += chosen.length;
-        chosen.forEach(student => fetch('student-api.php', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body:new URLSearchParams({action:'assign_resource', resource_id:book.id, student_id:student.id})}).catch(()=>{}));
-        book.justAssigned = true;
-        renderLibrary();
-        setTimeout(() => { book.justAssigned = false; renderLibrary(); }, 2200);
+        const aboveSuggested = chosen.filter(student =>
+          DIFFICULTY_ORDER[resourceDifficulty(book)] > DIFFICULTY_ORDER[studentDifficulty(student)]
+        );
+        if (aboveSuggested.length && !window.confirm(
+          `This reading is above the suggested level for ${aboveSuggested.length} selected ${aboveSuggested.length === 1 ? 'student' : 'students'}. Assign it anyway?`
+        )) return;
 
-        const names = chosen.map(s => s.name);
-        const label = names.length === 1 ? names[0] : names.length + ' students';
-        showToast(`"${book.title}" assigned to ${label}`);
+        spConfirmBtn.disabled = true;
+        try {
+          const response = await fetch('student-api.php', {
+            method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:new URLSearchParams({
+              action:'assign_resources_to_students',
+              resource_id:book.id,
+              student_ids:JSON.stringify(chosen.map(student => student.id))
+            })
+          });
+          const result = await response.json().catch(() => null);
+          if (!response.ok || !result || !result.ok) {
+            throw new Error((result && result.error) || 'Unable to assign this reading.');
+          }
+
+          book.assigned += Number(result.assigned_count) || 0;
+          book.justAssigned = true;
+          renderLibrary();
+          setTimeout(() => { book.justAssigned = false; renderLibrary(); }, 2200);
+          closeStudentPicker();
+
+          const assignedCount = Number(result.assigned_count) || 0;
+          const alreadyAssignedCount = Number(result.already_assigned_count) || 0;
+          const message = assignedCount
+            ? `"${book.title}" assigned to ${assignedCount} ${assignedCount === 1 ? 'student' : 'students'}${alreadyAssignedCount ? `; already assigned to ${alreadyAssignedCount}` : ''}`
+            : `"${book.title}" was already assigned to all selected students`;
+          showToast(message);
+          showSectionAssignmentNotice(book, result);
+        } catch (error) {
+          showToast(error.message || 'Unable to assign this reading.');
+        } finally {
+          spConfirmBtn.disabled = false;
+        }
       }
     });
 

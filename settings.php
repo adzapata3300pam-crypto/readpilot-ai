@@ -167,7 +167,7 @@
   .teacher-logout-btn:hover{background:rgba(255,255,255,0.16);transform:translate(-1px,-1px);}
 </style>
 </head>
-<body>
+<body data-account-id="<?= (int) current_user()['id'] ?>">
 
   <!-- ================= SIDEBAR ================= -->
   <aside class="sidebar">
@@ -236,7 +236,6 @@
         </div>
         <button class="teacher-logout-btn danger" id="sidebarLogoutBtn" title="Log out"><i class='bx bx-log-out'></i></button>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 

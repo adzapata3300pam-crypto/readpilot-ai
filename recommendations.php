@@ -97,11 +97,6 @@
   .practice-list li{display:flex;align-items:flex-start;gap:9px;font-size:14px;color:var(--ink);font-weight:600;line-height:1.5;}
   .practice-list li .bx{color:var(--green-dark);font-size:17px;margin-top:1px;flex-shrink:0;}
 
-  .rec-more{margin-top:2px;}
-  .rec-more summary{cursor:pointer;font-size:13px;font-weight:800;color:var(--green-dark);padding:4px 0;}
-  html[data-theme="dark"] .rec-more summary{color:var(--green);}
-  .rec-more p{margin:4px 0 0;font-size:13px;color:var(--muted);font-weight:600;line-height:1.5;}
-
   /* ---- Buttons: one main action, one quiet secondary ---- */
   .rec-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--border);margin-top:14px;padding-top:14px;}
   .rec-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
@@ -208,7 +203,6 @@
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 
@@ -384,10 +378,6 @@
       var st = STATUS[rec.status] || STATUS.pending;
       var initial = escapeHtml((rec.studentName || '?').charAt(0).toUpperCase());
       var who = firstName(rec.studentName);
-      var sourceNote = rec.source === 'ai' ? 'Suggested by ReadPilot'
-                     : rec.source === 'specialist' ? 'Written by the reading specialist'
-                     : 'Written by a teacher';
-
       var metaParts = [];
       if(rec.relatedBook) metaParts.push('Book: ' + rec.relatedBook);
       var d = niceDate(rec.createdAt);
@@ -426,7 +416,6 @@
           + '<div class="skill-focus"><i class="bx bx-bulb"></i><span>'+escapeHtml(rec.skillFocus)+'</span></div></div>'
         + '<div class="rec-block"><div class="rec-label"><i class="bx bx-list-check"></i>What to practice</div>'
           + '<ul class="practice-list">'+stepsHtml+'</ul></div>'
-        + '<details class="rec-more"><summary>More details</summary><p>'+escapeHtml(sourceNote)+'.</p></details>'
         + '<div class="rec-foot"><div></div><div class="rec-actions">'+action+'</div></div>'
         + '</div>';
     }

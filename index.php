@@ -1,4 +1,15 @@
-<?php require_once __DIR__ . '/auth-guard.php'; require_teacher(); ?>
+<?php
+require_once __DIR__ . '/auth-guard.php';
+if (current_student()) {
+    header('Location: student-home.php');
+    exit;
+}
+if (!current_user()) {
+    header('Location: role-select.php');
+    exit;
+}
+require_teacher();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -61,21 +72,21 @@
             <span class="tagline">Guide. Read. Grow.</span>
           </div>
         </div>
-        <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation">
+        <button class="hamburger" id="sidebarToggle" aria-label="Toggle navigation" title="Expand or collapse the sidebar">
           <span class="bar"></span>
         </button>
       </div>
 
       <nav>
-        <a class="nav-item active" href="index.php"><i class="bx bxs-dashboard"></i><span class="label">Dashboard</span></a>
-        <a class="nav-item" href="students.php"><i class="bx bx-group"></i><span class="label">Sections</span></a>
-        <a class="nav-item" href="sessions.php"><i class="bx bx-calendar"></i><span class="label">Sessions</span></a>
-        <a class="nav-item" href="reports.php"><i class="bx bx-file"></i><span class="label">Reports</span></a>
-        <a class="nav-item" href="struggle-map.php"><i class="bx bx-target-lock"></i><span class="label">Struggle Map</span></a>
-        <a class="nav-item" href="recommendations.php"><i class="bx bx-bulb"></i><span class="label">Recommendations</span></a>
-        <a class="nav-item" href="resources.php"><i class="bx bx-book-open"></i><span class="label">Resources</span></a>
-        <a class="nav-item" href="recordings.php"><i class="bx bx-cloud-upload"></i><span class="label">Cloud Recordings</span></a>
-        <a class="nav-item" href="settings.php"><i class="bx bx-cog"></i><span class="label">Settings</span></a>
+        <a class="nav-item active" href="index.php" title="View your reading and student overview"><i class="bx bxs-dashboard"></i><span class="label">Dashboard</span></a>
+        <a class="nav-item" href="students.php" title="Manage students and sections"><i class="bx bx-group"></i><span class="label">Sections</span></a>
+        <a class="nav-item" href="sessions.php" title="Review student reading sessions"><i class="bx bx-calendar"></i><span class="label">Sessions</span></a>
+        <a class="nav-item" href="reports.php" title="View reading progress reports"><i class="bx bx-file"></i><span class="label">Reports</span></a>
+        <a class="nav-item" href="struggle-map.php" title="Find reading skills where students need support"><i class="bx bx-target-lock"></i><span class="label">Struggle Map</span></a>
+        <a class="nav-item" href="recommendations.php" title="Explore personalized reading recommendations"><i class="bx bx-bulb"></i><span class="label">Recommendations</span></a>
+        <a class="nav-item" href="resources.php" title="Browse classroom reading resources"><i class="bx bx-book-open"></i><span class="label">Resources</span></a>
+        <a class="nav-item" href="recordings.php" title="Manage uploaded reading recordings"><i class="bx bx-cloud-upload"></i><span class="label">Cloud Recordings</span></a>
+        <a class="nav-item" href="settings.php" title="Update your account and app preferences"><i class="bx bx-cog"></i><span class="label">Settings</span></a>
       </nav>
     </div>
 
@@ -90,7 +101,6 @@
         </div>
         <button class="teacher-logout-btn" id="sidebarLogoutBtn" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></button>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 
@@ -106,6 +116,9 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
           Search students, sessions, or reports...
         </div>
+        <a class="btn-new" href="classroom-admin.php" style="text-decoration:none;display:inline-flex;align-items:center;gap:8px;">
+          <i class="bx bx-id-card"></i> Create Student Access
+        </a>
         <div class="date-pill">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
           Aug 21, 2026
@@ -114,7 +127,7 @@
     </div>
 
     <div class="stats">
-      <div class="stat-card">
+      <div class="stat-card" title="The total number of students in your classes">
         <div class="stat-icon green">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M17 11a4 4 0 1 0-3.2-6.4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M15 15c3.5 0 6 2 6 6"/></svg>
         </div>
@@ -125,7 +138,7 @@
         <div class="stat-sub" id="dashboardStudentSub">active learners</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card" title="The number of reading sessions completed this week">
         <div class="stat-icon purple">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
         </div>
@@ -136,7 +149,7 @@
         <div class="stat-sub">This week</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card" title="Average words read per minute (WPM) across recent sessions">
         <div class="stat-icon orange">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M17 7h4v4"/></svg>
         </div>
@@ -147,7 +160,7 @@
         <div class="stat-sub">Across 5 sessions</div>
       </div>
 
-      <div class="stat-card">
+      <div class="stat-card" title="The number of students currently marked as needing extra reading support">
         <div class="stat-icon red">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15V4"/><path d="M4 15c2-1.5 4-1.5 6 0s4 1.5 6 0V4c-2 1.5-4 1.5-6 0S6 2.5 4 4"/></svg>
         </div>
@@ -166,7 +179,7 @@
           Recent Reading Sessions
           <span class="live-pill"><span class="live-dot"></span>Live</span>
         </div>
-        <a class="view-all" href="sessions.php">View All</a>
+        <a class="view-all" href="sessions.php" title="Open the complete reading sessions list">View All</a>
       </div>
 
       <!--
@@ -322,7 +335,7 @@
       result.sessions.forEach(function(session){
         var row = document.createElement('div');
         row.className = 'session-row';
-        row.innerHTML = '<div class="s-avatar"></div><div class="s-info"><div class="s-name"></div><div class="s-book"></div></div><div class="s-time"><i class="bx bx-time-five"></i></div><div class="s-wpm"></div><div class="s-badge"></div><div class="s-arrow"><i class="bx bx-chevron-right"></i></div>';
+        row.innerHTML = '<div class="s-avatar"></div><div class="s-info"><div class="s-name"></div><div class="s-book"></div></div><div class="s-time"><i class="bx bx-time-five"></i></div><div class="s-wpm"></div><div class="s-badge"></div>';
         row.querySelector('.s-avatar').textContent = session.studentName.split(/\s+/).map(function(part){ return part.charAt(0); }).slice(0, 2).join('').toUpperCase();
         row.querySelector('.s-avatar').style.background = session.color;
         row.querySelector('.s-name').textContent = session.studentName;

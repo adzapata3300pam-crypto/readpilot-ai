@@ -326,3 +326,48 @@ CREATE TABLE IF NOT EXISTS session_ai_evaluations (
   CONSTRAINT fk_eval_session FOREIGN KEY (session_id) REFERENCES reading_sessions(id) ON DELETE CASCADE,
   CONSTRAINT fk_eval_quiz FOREIGN KEY (quiz_attempt_id) REFERENCES quiz_attempts(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS student_access_pins (
+  student_id INT UNSIGNED PRIMARY KEY,
+  pin_hash VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_student_pin_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS classroom_access_codes (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  teacher_id INT UNSIGNED NOT NULL,
+  section_id INT UNSIGNED NOT NULL,
+  code_hash CHAR(64) NOT NULL UNIQUE,
+  expires_at DATETIME NOT NULL,
+  closed_at DATETIME NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_classroom_section (teacher_id, section_id, expires_at),
+  CONSTRAINT fk_classroom_code_teacher FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_classroom_code_section FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS classroom_join_attempts (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  client_hash CHAR(64) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_classroom_attempt_client_created (client_hash, created_at),
+  INDEX idx_classroom_attempt_created (created_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS student_reading_activity (
+  student_id INT UNSIGNED PRIMARY KEY,
+  teacher_id INT UNSIGNED NOT NULL,
+  section_id INT UNSIGNED NOT NULL,
+  resource_id INT UNSIGNED NULL,
+  status ENUM('reading', 'completed', 'left') NOT NULL,
+  started_at DATETIME NOT NULL,
+  updated_at DATETIME NOT NULL,
+  completed_at DATETIME NULL,
+  INDEX idx_reading_activity_section (teacher_id, section_id, updated_at),
+  CONSTRAINT fk_activity_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
+  CONSTRAINT fk_activity_teacher FOREIGN KEY (teacher_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_activity_section FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE CASCADE,
+  CONSTRAINT fk_activity_resource FOREIGN KEY (resource_id) REFERENCES resources(id) ON DELETE SET NULL
+) ENGINE=InnoDB;

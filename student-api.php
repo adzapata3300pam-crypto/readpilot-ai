@@ -2,11 +2,28 @@
 
 declare(strict_types=1);
 
+// Never let PHP warnings/notices print HTML into a JSON response.
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+ob_start(); // swallow stray output (whitespace, warnings) from includes
+
+set_exception_handler(function (Throwable $e): void {
+    error_log('student-api uncaught: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    if (ob_get_length()) ob_clean();
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+    }
+    // Detail is included to help you debug; remove it once everything works.
+    echo json_encode(['error' => 'Server error: ' . $e->getMessage()]);
+});
+
 require_once __DIR__ . '/auth-guard.php';
 header('Content-Type: application/json; charset=utf-8');
 
 function json_response(array $data, int $status = 200): never
 {
+    if (ob_get_length()) ob_clean();
     http_response_code($status);
     echo json_encode($data);
     exit;
@@ -27,6 +44,318 @@ function owned_student(PDO $pdo, int $teacherId, int $studentId): array
         json_response(['error' => 'Student not found'], 404);
     }
     return $student;
+}
+
+function student_ids_with_protected_records(PDO $pdo, int $teacherId, array $studentIds = []): array
+{
+    $idFilter = '';
+    $parameters = [$teacherId];
+    if ($studentIds) {
+        $idFilter = ' AND s.id IN (' . implode(',', array_fill(0, count($studentIds), '?')) . ')';
+        $parameters = array_merge($parameters, $studentIds);
+    }
+    $statement = $pdo->prepare(
+        'SELECT s.id
+         FROM students s
+         WHERE s.teacher_id = ?
+           AND (
+             EXISTS (SELECT 1 FROM reading_sessions WHERE student_id = s.id)
+             OR EXISTS (SELECT 1 FROM quiz_attempts WHERE student_id = s.id)
+             OR EXISTS (SELECT 1 FROM resource_assignments WHERE student_id = s.id)
+             OR EXISTS (SELECT 1 FROM recommendations WHERE student_id = s.id)
+             OR EXISTS (SELECT 1 FROM student_reading_activity WHERE student_id = s.id)
+             OR EXISTS (SELECT 1 FROM student_access_pins WHERE student_id = s.id)
+           )' . $idFilter
+    );
+    $statement->execute($parameters);
+    return array_map('intval', $statement->fetchAll(PDO::FETCH_COLUMN));
+}
+
+function student_import_xml_document(string $content): DOMDocument
+{
+    if (stripos($content, '<!DOCTYPE') !== false || stripos($content, '<!ENTITY') !== false) {
+        throw new InvalidArgumentException('This spreadsheet contains unsupported XML declarations.');
+    }
+
+    $document = new DOMDocument();
+    $previousErrorMode = libxml_use_internal_errors(true);
+    try {
+        $loaded = $document->loadXML($content, LIBXML_NONET | LIBXML_COMPACT);
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousErrorMode);
+    }
+    if (!$loaded) {
+        throw new InvalidArgumentException('The Excel workbook is damaged or could not be read.');
+    }
+    return $document;
+}
+
+function student_import_zip_xml(ZipArchive $zip, string $path): string
+{
+    $entry = $zip->statName($path);
+    if (!$entry || (int) $entry['size'] > 25000000) {
+        throw new InvalidArgumentException('The Excel workbook contains an invalid or oversized worksheet.');
+    }
+    $content = $zip->getFromName($path);
+    if (!is_string($content)) {
+        throw new InvalidArgumentException('The Excel workbook is missing required worksheet data.');
+    }
+    return $content;
+}
+
+function student_import_spreadsheet_rows(string $filePath, string $extension): array
+{
+    $rows = [];
+    if ($extension === 'csv') {
+        $handle = fopen($filePath, 'rb');
+        if ($handle === false) {
+            throw new InvalidArgumentException('The CSV file could not be opened.');
+        }
+
+        $firstLine = fgets($handle);
+        if ($firstLine === false) {
+            fclose($handle);
+            throw new InvalidArgumentException('The file is empty.');
+        }
+        $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
+        rewind($handle);
+        $rowNumber = 0;
+        while (($cells = fgetcsv($handle, null, $delimiter, '"', '')) !== false) {
+            $rowNumber++;
+            if (isset($cells[0])) {
+                $cells[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $cells[0]);
+            }
+            if (count(array_filter($cells, static fn($value): bool => trim((string) $value) !== '')) > 0) {
+                $rows[] = ['row_number' => $rowNumber, 'cells' => $cells];
+            }
+            if (count($rows) > 501) {
+                fclose($handle);
+                throw new InvalidArgumentException('A file can contain at most 500 students.');
+            }
+        }
+        fclose($handle);
+        return $rows;
+    }
+
+    if ($extension !== 'xlsx' || !class_exists('ZipArchive') || !class_exists('DOMDocument')) {
+        throw new InvalidArgumentException('Upload an .xlsx or .csv file. Excel workbook support is unavailable on this server.');
+    }
+
+    $zip = new ZipArchive();
+    if ($zip->open($filePath) !== true) {
+        throw new InvalidArgumentException('The Excel workbook is damaged or could not be opened.');
+    }
+
+    try {
+        $workbook = student_import_xml_document(student_import_zip_xml($zip, 'xl/workbook.xml'));
+        $workbookXPath = new DOMXPath($workbook);
+        $firstSheet = $workbookXPath->query('//*[local-name()="sheets"]/*[local-name()="sheet"]')->item(0);
+        if (!$firstSheet instanceof DOMElement) {
+            throw new InvalidArgumentException('The Excel workbook does not contain a worksheet.');
+        }
+        $relationshipId = $firstSheet->getAttributeNS(
+            'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+            'id'
+        );
+        $relationships = student_import_xml_document(student_import_zip_xml($zip, 'xl/_rels/workbook.xml.rels'));
+        $relationshipXPath = new DOMXPath($relationships);
+        $relationship = null;
+        foreach ($relationshipXPath->query('//*[local-name()="Relationship"]') as $candidate) {
+            if ($candidate instanceof DOMElement && $candidate->getAttribute('Id') === $relationshipId) {
+                $relationship = $candidate;
+                break;
+            }
+        }
+        if (!$relationship instanceof DOMElement) {
+            throw new InvalidArgumentException('The first worksheet could not be found in the Excel workbook.');
+        }
+
+        $worksheetPath = ltrim($relationship->getAttribute('Target'), '/');
+        if (strpos($worksheetPath, 'xl/') !== 0) {
+            $worksheetPath = 'xl/' . $worksheetPath;
+        }
+        if (!preg_match('~^xl/worksheets/[^/]+\.xml$~', $worksheetPath)) {
+            throw new InvalidArgumentException('The first worksheet uses an unsupported workbook layout.');
+        }
+        $worksheet = student_import_xml_document(student_import_zip_xml($zip, $worksheetPath));
+        $worksheetXPath = new DOMXPath($worksheet);
+
+        $sharedStrings = [];
+        if ($zip->locateName('xl/sharedStrings.xml') !== false) {
+            $sharedStringDocument = student_import_xml_document(
+                student_import_zip_xml($zip, 'xl/sharedStrings.xml')
+            );
+            $sharedStringXPath = new DOMXPath($sharedStringDocument);
+            foreach ($sharedStringXPath->query('//*[local-name()="si"]') as $sharedString) {
+                $text = '';
+                foreach ($sharedStringXPath->query('.//*[local-name()="t"]', $sharedString) as $textNode) {
+                    $text .= $textNode->textContent;
+                }
+                $sharedStrings[] = $text;
+            }
+        }
+
+        foreach ($worksheetXPath->query('//*[local-name()="sheetData"]/*[local-name()="row"]') as $rowNode) {
+            if (!$rowNode instanceof DOMElement) {
+                continue;
+            }
+            $cells = [];
+            $maxColumn = -1;
+            foreach ($worksheetXPath->query('./*[local-name()="c"]', $rowNode) as $cell) {
+                if (!$cell instanceof DOMElement
+                    || !preg_match('/^([A-Z]+)/i', $cell->getAttribute('r'), $columnMatch)
+                ) {
+                    continue;
+                }
+                $columnIndex = 0;
+                foreach (str_split(strtoupper($columnMatch[1])) as $letter) {
+                    $columnIndex = $columnIndex * 26 + ord($letter) - 64;
+                }
+                $columnIndex--;
+                if ($columnIndex > 99) {
+                    throw new InvalidArgumentException('The spreadsheet has too many columns. Keep it to 100 columns or fewer.');
+                }
+                $maxColumn = max($maxColumn, $columnIndex);
+
+                $valueNode = $worksheetXPath->query('./*[local-name()="v"]', $cell)->item(0);
+                $value = $valueNode ? $valueNode->textContent : '';
+                if ($cell->getAttribute('t') === 's') {
+                    $sharedStringIndex = filter_var($value, FILTER_VALIDATE_INT);
+                    $value = $sharedStringIndex !== false && isset($sharedStrings[$sharedStringIndex])
+                        ? $sharedStrings[$sharedStringIndex]
+                        : '';
+                } elseif ($cell->getAttribute('t') === 'inlineStr') {
+                    $value = '';
+                    foreach ($worksheetXPath->query('.//*[local-name()="t"]', $cell) as $textNode) {
+                        $value .= $textNode->textContent;
+                    }
+                }
+                $cells[$columnIndex] = $value;
+            }
+
+            if ($maxColumn < 0) {
+                continue;
+            }
+            for ($columnIndex = 0; $columnIndex <= $maxColumn; $columnIndex++) {
+                $cells[$columnIndex] = $cells[$columnIndex] ?? '';
+            }
+            ksort($cells);
+            $cells = array_values($cells);
+            if (count(array_filter($cells, static fn($value): bool => trim((string) $value) !== '')) > 0) {
+                $rows[] = [
+                    'row_number' => max(1, (int) $rowNode->getAttribute('r')),
+                    'cells' => $cells,
+                ];
+            }
+            if (count($rows) > 501) {
+                throw new InvalidArgumentException('A file can contain at most 500 students.');
+            }
+        }
+    } finally {
+        $zip->close();
+    }
+
+    return $rows;
+}
+
+function student_import_name_column_candidates(array $rows): array
+{
+    $columnValues = [];
+    foreach ($rows as $row) {
+        foreach ($row['cells'] as $index => $value) {
+            $value = trim((string) preg_replace('/\s+/u', ' ', (string) $value));
+            if ($value !== '') {
+                $columnValues[$index][] = $value;
+            }
+        }
+    }
+
+    $candidates = [];
+    foreach ($columnValues as $index => $values) {
+        $validNames = array_values(array_filter($values, static function (string $value): bool {
+            return mb_strlen($value, 'UTF-8') >= 2
+                && mb_strlen($value, 'UTF-8') <= 120
+                && preg_match('/^[\p{L}\p{M}][\p{L}\p{M}\s.,\'\x{2019}-]*$/u', $value) === 1;
+        }));
+        if (count($validNames) < 2 || count($validNames) / count($values) < 0.75) {
+            continue;
+        }
+
+        $uniqueNames = array_unique(array_map(
+            static fn(string $value): string => mb_strtolower($value, 'UTF-8'),
+            $validNames
+        ));
+        $uniqueness = count($uniqueNames) / count($validNames);
+        if ($uniqueness < 0.5) {
+            continue;
+        }
+        $multiWordNames = count(array_filter(
+            $validNames,
+            static fn(string $value): bool => preg_match('/\s/u', $value) === 1
+        ));
+        $score = (count($validNames) / count($values)) * 0.7
+            + ($multiWordNames / count($validNames)) * 0.2
+            + $uniqueness * 0.1;
+        $candidates[] = ['index' => (int) $index, 'score' => $score];
+    }
+
+    usort($candidates, static fn(array $left, array $right): int => $right['score'] <=> $left['score']);
+    return array_values(array_filter(
+        $candidates,
+        static fn(array $candidate): bool => $candidate['score'] >= 0.75
+    ));
+}
+
+function student_import_guess_name_column(array $rows): ?int
+{
+    $candidates = student_import_name_column_candidates($rows);
+    if (!$candidates) {
+        return null;
+    }
+    if (isset($candidates[1]) && $candidates[0]['score'] - $candidates[1]['score'] < 0.1) {
+        return null;
+    }
+    return $candidates[0]['index'];
+}
+
+function student_import_grouped_name_columns(array $allRows, array $dataRows): array
+{
+    $groupHeadingColumns = [];
+    foreach ($allRows as $row) {
+        foreach ($row['cells'] as $index => $value) {
+            $heading = strtolower(trim((string) preg_replace('/[^a-z0-9]+/i', '', (string) $value)));
+            if (in_array($heading, ['boy', 'boys', 'girl', 'girls', 'male', 'female'], true)) {
+                $groupHeadingColumns[(int) $index] = true;
+            }
+        }
+    }
+
+    $groupedColumns = [];
+    foreach (student_import_name_column_candidates($dataRows) as $candidate) {
+        $column = (int) $candidate['index'];
+        if (!isset($groupHeadingColumns[$column]) && !isset($groupHeadingColumns[$column - 1])) {
+            continue;
+        }
+
+        $commaNames = 0;
+        $nonEmptyNames = 0;
+        foreach ($dataRows as $row) {
+            $value = trim((string) ($row['cells'][$column] ?? ''));
+            if ($value === '') {
+                continue;
+            }
+            $nonEmptyNames++;
+            if (strpos($value, ',') !== false) {
+                $commaNames++;
+            }
+        }
+        if ($commaNames >= 2 && $commaNames / max(1, $nonEmptyNames) >= 0.2) {
+            $groupedColumns[] = $column;
+        }
+    }
+    sort($groupedColumns);
+    return $groupedColumns;
 }
 
 $teacherId = (int) $user['id'];
@@ -219,7 +548,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         }
         json_response(['words' => array_values($words)]);
     }
-    $sections = $pdo->prepare('SELECT id, name FROM sections WHERE teacher_id = ? ORDER BY name');
+    $sections = $pdo->prepare('SELECT id, name FROM sections WHERE teacher_id = ? ORDER BY id');
     $sections->execute([$teacherId]);
     $students = $pdo->prepare(
         'SELECT s.id, s.name, s.color, s.book, s.wpm, s.accuracy, s.sessions_count AS sessions, s.sessions_this_week AS sessionsThisWeek, s.books_completed AS booksCompleted, s.status, s.last_active AS lastActive, s.notes, sec.name AS section
@@ -228,18 +557,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     );
     $students->execute([$teacherId]);
     $rows = $students->fetchAll();
+    $protectedStudentIds = student_ids_with_protected_records($pdo, $teacherId);
+    $protectedStudentLookup = array_fill_keys($protectedStudentIds, true);
     foreach ($rows as &$row) {
         $row['id'] = (int) $row['id'];
+        $row['canDelete'] = !isset($protectedStudentLookup[(int) $row['id']]);
         $row['wpm'] = (int) $row['wpm'];
         $row['accuracy'] = (int) $row['accuracy'];
         $row['sessions'] = (int) $row['sessions'];
         $row['sessionsThisWeek'] = (int) $row['sessionsThisWeek'];
         $row['booksCompleted'] = (int) $row['booksCompleted'];
-        $logStatement = $pdo->prepare('SELECT book, DATE_FORMAT(created_at, "%b %e · %l:%i %p") AS date, wpm, accuracy FROM reading_sessions WHERE teacher_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 5');
+        $logStatement = $pdo->prepare('SELECT book, DATE_FORMAT(created_at, \'%b %e · %l:%i %p\') AS date, wpm, accuracy FROM reading_sessions WHERE teacher_id = ? AND student_id = ? ORDER BY created_at DESC LIMIT 5');
         $logStatement->execute([$teacherId, $row['id']]);
         $row['log'] = $logStatement->fetchAll();
     }
-    json_response(['sections' => $sections->fetchAll(), 'students' => $rows]);
+    json_response([
+        'sections' => $sections->fetchAll(),
+        'students' => $rows,
+    ]);
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -248,6 +583,224 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $action = $_POST['action'] ?? '';
 try {
+    if ($action === 'import_students') {
+        $upload = $_FILES['student_file'] ?? null;
+        if (!is_array($upload) || (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            json_response(['error' => 'Choose an Excel (.xlsx) or CSV file to upload.'], 422);
+        }
+        if ((int) ($upload['size'] ?? 0) < 1 || (int) $upload['size'] > 5000000) {
+            json_response(['error' => 'The file must be smaller than 5 MB.'], 422);
+        }
+        $extension = strtolower(pathinfo((string) ($upload['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($extension, ['xlsx', 'csv'], true)) {
+            json_response(['error' => 'Upload an Excel workbook (.xlsx) or a CSV file.'], 422);
+        }
+
+        try {
+            $spreadsheetRows = student_import_spreadsheet_rows((string) $upload['tmp_name'], $extension);
+        } catch (InvalidArgumentException $exception) {
+            json_response(['error' => $exception->getMessage()], 422);
+        }
+        if (!$spreadsheetRows) {
+            json_response(['error' => 'The spreadsheet is empty.'], 422);
+        }
+
+        $header = $spreadsheetRows[0]['cells'];
+        $nameColumns = [];
+        $sectionColumn = null;
+        $firstNameColumn = null;
+        $lastNameColumn = null;
+        $recognizedHeader = false;
+        $nameHeaders = [
+            'name', 'names', 'student', 'students', 'studentname', 'studentsname',
+            'fullname', 'fullnames', 'studentfullname', 'studentsfullname', 'fullnamestudent',
+            'fullnameofstudent', 'nameofstudent', 'nameofthestudent', 'namesofstudents', 'studentnameslist',
+            'studentlist', 'listofstudents', 'studentroster', 'studentsroster',
+            'learner', 'learners', 'learnername', 'learnersname', 'learnerfullname', 'learnersfullname',
+            'fullnameoflearner', 'nameoflearner', 'nameoflearners', 'nameofthestudentlearner',
+            'learnerdetails', 'learnerlist', 'listoflearners', 'learnerroster',
+            'pupil', 'pupils', 'pupilname', 'pupilsname', 'pupilfullname', 'pupilsfullname',
+            'fullnameofpupil', 'nameofpupil', 'nameofpupils', 'nameofchild',
+            'pupillist', 'listofpupils', 'pupilroster',
+            'child', 'children', 'childname', 'childrenname', 'childrenfullname', 'nameofchildren',
+            'nameofthechild', 'listofchildren', 'childlist', 'participantsname', 'participantname',
+            'enrolleename', 'namamurid',
+        ];
+        $sectionHeaders = ['section', 'sectionname', 'class', 'classname', 'classroom', 'classsection', 'group', 'groupname', 'homeroom'];
+        $otherHeaders = [
+            'grade', 'gradelevel', 'age', 'gender', 'sex', 'rollno', 'rollnumber',
+            'roll', 'admission', 'admissionno', 'admissionnumber', 'admissionid', 'studentid', 'studentnumber',
+            'id', 'dob', 'dateofbirth', 'status', 'number', 'no', 'serialnumber', 'registrationno',
+            'firstname', 'givenname', 'lastname', 'surname', 'familyname',
+        ];
+        foreach ($header as $index => $value) {
+            $key = strtolower(trim((string) preg_replace('/[^a-z0-9]+/i', '', (string) $value)));
+            $isNameHeader = in_array($key, $nameHeaders, true)
+                || preg_match('/(student|learner|pupil|child).*(name|fullname)/', $key) === 1
+                || preg_match('/(name|fullname).*(student|learner|pupil|child)/', $key) === 1;
+            if ($isNameHeader) {
+                $nameColumns = [$index];
+                $recognizedHeader = true;
+            } elseif (in_array($key, ['firstname', 'givenname'], true)) {
+                $firstNameColumn = $index;
+                $recognizedHeader = true;
+            } elseif (in_array($key, ['lastname', 'surname', 'familyname'], true)) {
+                $lastNameColumn = $index;
+                $recognizedHeader = true;
+            } elseif (in_array($key, $sectionHeaders, true)) {
+                $sectionColumn = $index;
+                $recognizedHeader = true;
+            } elseif (in_array($key, $otherHeaders, true)) {
+                $recognizedHeader = true;
+            }
+        }
+        if (!$nameColumns && $firstNameColumn !== null && $lastNameColumn !== null) {
+            $nameColumns = [$firstNameColumn, $lastNameColumn];
+        } elseif (!$nameColumns && $firstNameColumn !== null) {
+            $nameColumns = [$firstNameColumn];
+        } elseif (!$nameColumns && $lastNameColumn !== null) {
+            $nameColumns = [$lastNameColumn];
+        }
+        $hasHeader = $recognizedHeader;
+        $importRows = $hasHeader ? array_slice($spreadsheetRows, 1) : $spreadsheetRows;
+        $multipleNameColumns = false;
+        $commaNameFormat = false;
+        $groupedNameColumns = student_import_grouped_name_columns($spreadsheetRows, $importRows);
+        if (count($groupedNameColumns) >= 2) {
+            $nameColumns = $groupedNameColumns;
+            $multipleNameColumns = true;
+            $commaNameFormat = true;
+        }
+        if (!$nameColumns) {
+            $inferredColumn = student_import_guess_name_column($importRows);
+            if ($inferredColumn === null) {
+                json_response([
+                    'error' => 'We could not confidently identify the student names. Try a “Student Name” heading, or put names in one clear column and upload again.',
+                ], 422);
+            }
+            $nameColumns = [$inferredColumn];
+        }
+        if (!$importRows) {
+            json_response(['error' => 'The spreadsheet needs at least one student below its heading row.'], 422);
+        }
+        if (!$commaNameFormat && !$recognizedHeader && count($nameColumns) === 1) {
+            $commaNames = 0;
+            $nonEmptyNames = 0;
+            foreach ($importRows as $row) {
+                $candidateName = trim((string) ($row['cells'][$nameColumns[0]] ?? ''));
+                if ($candidateName === '') {
+                    continue;
+                }
+                $nonEmptyNames++;
+                if (strpos($candidateName, ',') !== false) {
+                    $commaNames++;
+                }
+            }
+            $commaNameFormat = $commaNames >= 3 && $commaNames / max(1, $nonEmptyNames) >= 0.6;
+        }
+
+        $defaultSectionId = filter_var($_POST['default_section_id'] ?? null, FILTER_VALIDATE_INT);
+        $sectionQuery = $pdo->prepare('SELECT id, name FROM sections WHERE teacher_id = ?');
+        $sectionQuery->execute([$teacherId]);
+        $sectionsByName = [];
+        $sectionsById = [];
+        foreach ($sectionQuery->fetchAll() as $section) {
+            $sectionId = (int) $section['id'];
+            $sectionName = (string) $section['name'];
+            $sectionsByName[mb_strtolower($sectionName, 'UTF-8')] = $sectionId;
+            $sectionsById[$sectionId] = $sectionName;
+        }
+        if (!$sectionsById) {
+            json_response(['error' => 'Create a section before importing students.'], 422);
+        }
+        if ($defaultSectionId === false || !isset($sectionsById[(int) $defaultSectionId])) {
+            json_response(['error' => 'Choose a valid default section before importing students.'], 422);
+        }
+
+        if (count($importRows) > 500) {
+            json_response(['error' => 'A file can contain at most 500 students.'], 422);
+        }
+        $errors = [];
+        $studentsToInsert = [];
+        $seenNames = [];
+        $existingNameQuery = $pdo->prepare(
+            'SELECT id FROM students WHERE teacher_id = ? AND LOWER(name) = LOWER(?) LIMIT 1'
+        );
+        foreach ($importRows as $row) {
+            $rowNumber = (int) $row['row_number'];
+            $cells = $row['cells'];
+            $nameParts = [];
+            foreach ($nameColumns as $nameColumn) {
+                $part = trim((string) preg_replace('/\s+/u', ' ', (string) ($cells[$nameColumn] ?? '')));
+                if ($part !== '' && (!$commaNameFormat || strpos($part, ',') !== false)) {
+                    $nameParts[] = $part;
+                }
+            }
+            $names = $multipleNameColumns ? $nameParts : [implode(' ', $nameParts)];
+            $names = array_values(array_filter($names, static fn(string $name): bool => $name !== ''));
+            if (!$names) {
+                continue;
+            }
+
+            $sectionName = $sectionColumn === null ? '' : trim((string) ($cells[$sectionColumn] ?? ''));
+            $sectionId = $sectionName === ''
+                ? (int) $defaultSectionId
+                : ($sectionsByName[mb_strtolower($sectionName, 'UTF-8')] ?? 0);
+            if ($sectionId < 1 || !isset($sectionsById[$sectionId])) {
+                $errors[] = $sectionName === ''
+                    ? 'Row ' . $rowNumber . ': select a default section or add a section name.'
+                    : 'Row ' . $rowNumber . ': section "' . $sectionName . '" does not match one of your sections.';
+                continue;
+            }
+
+            foreach ($names as $name) {
+                if (in_array(mb_strtolower($name, 'UTF-8'), ['boys', 'girls', 'male', 'female', 'total', 'grand total'], true)) {
+                    continue;
+                }
+                if (mb_strlen($name, 'UTF-8') > 120) {
+                    $errors[] = 'Row ' . $rowNumber . ': student names must be 120 characters or fewer.';
+                    continue;
+                }
+
+                $nameKey = mb_strtolower($name, 'UTF-8');
+                if (isset($seenNames[$nameKey])) {
+                    $errors[] = 'Row ' . $rowNumber . ': "' . $name . '" appears more than once in the spreadsheet.';
+                    continue;
+                }
+                $seenNames[$nameKey] = true;
+                $existingNameQuery->execute([$teacherId, $name]);
+                if ($existingNameQuery->fetchColumn()) {
+                    $errors[] = 'Row ' . $rowNumber . ': a student named "' . $name . '" already exists.';
+                    continue;
+                }
+                $studentsToInsert[] = ['name' => $name, 'section_id' => $sectionId];
+            }
+        }
+        if ($errors) {
+            $shownErrors = array_slice($errors, 0, 6);
+            if (count($errors) > count($shownErrors)) {
+                $remainingErrors = count($errors) - count($shownErrors);
+                $shownErrors[] = 'And ' . $remainingErrors . ' more issue(s).';
+            }
+            json_response([
+                'error' => 'No students were imported. ' . implode(' ', $shownErrors),
+            ], 422);
+        }
+        if (!$studentsToInsert) {
+            json_response(['error' => 'No student rows were found in the spreadsheet.'], 422);
+        }
+
+        $pdo->beginTransaction();
+        $insertStudent = $pdo->prepare(
+            'INSERT INTO students (teacher_id, section_id, name, color, book) VALUES (?, ?, ?, ?, ?)'
+        );
+        foreach ($studentsToInsert as $student) {
+            $insertStudent->execute([$teacherId, $student['section_id'], $student['name'], '#6fbf5a', '']);
+        }
+        $pdo->commit();
+        json_response(['ok' => true, 'imported' => count($studentsToInsert)]);
+    }
+
     if ($action === 'save_student') {
         $id = (int) ($_POST['id'] ?? 0);
         $name = trim((string) ($_POST['name'] ?? ''));
@@ -286,6 +839,84 @@ try {
         $pdo->prepare('UPDATE students SET name = ? WHERE id = ? AND teacher_id = ?')->execute([$name, $id, $teacherId]);
         json_response(['ok' => true, 'id' => $id, 'name' => $name]);
     }
+    if ($action === 'delete_students') {
+        $requestedIds = json_decode((string) ($_POST['student_ids'] ?? '[]'), true);
+        if (!is_array($requestedIds) || !$requestedIds) {
+            json_response(['error' => 'Select at least one student to delete.'], 422);
+        }
+        $uniqueIds = [];
+        foreach ($requestedIds as $requestedId) {
+            $studentId = filter_var($requestedId, FILTER_VALIDATE_INT);
+            if ($studentId === false || $studentId < 1) {
+                json_response(['error' => 'The selected student list is invalid. Refresh and try again.'], 422);
+            }
+            $uniqueIds[(int) $studentId] = (int) $studentId;
+        }
+        $studentIds = array_values($uniqueIds);
+        if (count($studentIds) > 500) {
+            json_response(['error' => 'Select no more than 500 students at a time.'], 422);
+        }
+
+        $placeholders = implode(',', array_fill(0, count($studentIds), '?'));
+        $pdo->beginTransaction();
+        $lockStudents = $pdo->prepare(
+            'SELECT id FROM students WHERE teacher_id = ? AND id IN (' . $placeholders . ') FOR UPDATE'
+        );
+        $lockStudents->execute(array_merge([$teacherId], $studentIds));
+        $foundIds = array_map('intval', $lockStudents->fetchAll(PDO::FETCH_COLUMN));
+        if (count($foundIds) !== count($studentIds)) {
+            $pdo->rollBack();
+            json_response(['error' => 'One or more selected students are no longer available. No students were deleted.'], 404);
+        }
+
+        if (student_ids_with_protected_records($pdo, $teacherId, $studentIds)) {
+            $pdo->rollBack();
+            json_response([
+                'error' => 'Some selected students have reading, quiz, resource, activity, or access records. No students were deleted; unselect those students or deactivate them instead.',
+            ], 409);
+        }
+
+        $deleteStudents = $pdo->prepare(
+            'DELETE FROM students WHERE teacher_id = ? AND id IN (' . $placeholders . ')'
+        );
+        $deleteStudents->execute(array_merge([$teacherId], $studentIds));
+        if ($deleteStudents->rowCount() !== count($studentIds)) {
+            $pdo->rollBack();
+            json_response(['error' => 'Not all selected students could be deleted. No students were deleted.'], 409);
+        }
+        $pdo->commit();
+        json_response(['ok' => true, 'deleted' => count($studentIds)]);
+    }
+
+    if ($action === 'delete_student') {
+        $studentId = (int) ($_POST['id'] ?? 0);
+        if ($studentId < 1) json_response(['error' => 'Student not found'], 422);
+
+        $pdo->beginTransaction();
+        $studentLock = $pdo->prepare('SELECT id FROM students WHERE id = ? AND teacher_id = ? FOR UPDATE');
+        $studentLock->execute([$studentId, $teacherId]);
+        if (!$studentLock->fetchColumn()) {
+            $pdo->rollBack();
+            json_response(['error' => 'Student not found'], 404);
+        }
+
+        if (student_ids_with_protected_records($pdo, $teacherId, [$studentId])) {
+            $pdo->rollBack();
+            json_response([
+                'error' => 'This student has reading, quiz, resource, activity, or access records. Use Deactivate Student to preserve those records.',
+            ], 409);
+        }
+
+        $deleteStudent = $pdo->prepare('DELETE FROM students WHERE id = ? AND teacher_id = ?');
+        $deleteStudent->execute([$studentId, $teacherId]);
+        if ($deleteStudent->rowCount() !== 1) {
+            $pdo->rollBack();
+            json_response(['error' => 'Student could not be deleted. Please refresh and try again.'], 409);
+        }
+        $pdo->commit();
+        json_response(['ok' => true]);
+    }
+
     if ($action === 'deactivate_student') {
         $id = (int) ($_POST['id'] ?? 0);
         $reason = trim((string) ($_POST['reason'] ?? ''));
@@ -300,11 +931,11 @@ try {
     if ($action === 'update_sections') {
         $names = json_decode((string) ($_POST['names'] ?? '[]'), true);
         if (!is_array($names) || count($names) !== 3 || count(array_unique(array_map('strtolower', $names))) !== 3) json_response(['error' => 'Three unique section names are required'], 422);
-        $pdo->beginTransaction();
         $current = $pdo->prepare('SELECT id FROM sections WHERE teacher_id = ? ORDER BY id');
         $current->execute([$teacherId]);
         $ids = $current->fetchAll(PDO::FETCH_COLUMN);
-        if (count($ids) !== 3) json_response(['error' => 'Teacher sections are not initialized'], 409);
+        if (count($ids) !== 3) json_response(['error' => 'Renaming supports exactly three sections'], 409);
+        $pdo->beginTransaction();
         $update = $pdo->prepare('UPDATE sections SET name = ? WHERE id = ? AND teacher_id = ?');
         foreach ($ids as $index => $sectionId) $update->execute([trim((string) $names[$index]), $sectionId, $teacherId]);
         $pdo->commit();
@@ -354,7 +985,7 @@ try {
 
         // Auto-match session if not explicitly passed
         if (!$sessionId) {
-            $recentSess = $pdo->prepare('SELECT id FROM reading_sessions WHERE teacher_id = ? AND student_id = ? AND (book = ? OR ? LIKE CONCAT("%", book, "%")) ORDER BY created_at DESC LIMIT 1');
+            $recentSess = $pdo->prepare('SELECT id FROM reading_sessions WHERE teacher_id = ? AND student_id = ? AND (book = ? OR ? LIKE CONCAT(\'%\', book, \'%\')) ORDER BY created_at DESC LIMIT 1');
             $recentSess->execute([$teacherId, $studentId, $title, $title]);
             $foundSessionId = $recentSess->fetchColumn();
             if ($foundSessionId) {
@@ -449,6 +1080,75 @@ try {
             }
         }
         json_response(['ok' => true]);
+    }
+    if ($action === 'assign_resources_to_students') {
+        $resourceId = filter_var($_POST['resource_id'] ?? null, FILTER_VALIDATE_INT);
+        $rawStudentIds = json_decode((string) ($_POST['student_ids'] ?? ''), true);
+        if (!$resourceId || $resourceId < 1) json_response(['error' => 'Choose a reading first'], 422);
+        if (!is_array($rawStudentIds) || !$rawStudentIds || count($rawStudentIds) > 500) {
+            json_response(['error' => 'Choose between 1 and 500 students'], 422);
+        }
+
+        $studentIds = [];
+        foreach ($rawStudentIds as $rawStudentId) {
+            $studentId = filter_var($rawStudentId, FILTER_VALIDATE_INT);
+            if (!$studentId || $studentId < 1) {
+                json_response(['error' => 'The selected student list is invalid'], 422);
+            }
+            $studentIds[] = (int) $studentId;
+        }
+        $studentIds = array_values(array_unique($studentIds));
+
+        $resourceCheck = $pdo->prepare(
+            'SELECT id FROM resources
+             WHERE id = ? AND (created_by IS NULL OR created_by = ?)'
+        );
+        $resourceCheck->execute([$resourceId, $teacherId]);
+        if (!$resourceCheck->fetchColumn()) json_response(['error' => 'Resource not found'], 404);
+
+        $placeholders = implode(',', array_fill(0, count($studentIds), '?'));
+        $studentsCheck = $pdo->prepare(
+            'SELECT id FROM students
+             WHERE teacher_id = ? AND status <> \'inactive\' AND id IN (' . $placeholders . ')'
+        );
+        $studentsCheck->execute(array_merge([$teacherId], $studentIds));
+        $validStudentIds = array_map('intval', $studentsCheck->fetchAll(PDO::FETCH_COLUMN));
+        if (count($validStudentIds) !== count($studentIds)) {
+            json_response(['error' => 'Some selected students are inactive or do not belong to this classroom'], 403);
+        }
+
+        try {
+            $pdo->beginTransaction();
+            $existingAssignment = $pdo->prepare(
+                'SELECT 1 FROM resource_assignments
+                 WHERE teacher_id = ? AND resource_id = ? AND student_id = ? LIMIT 1'
+            );
+            $assignment = $pdo->prepare(
+                'INSERT INTO resource_assignments (teacher_id, resource_id, student_id)
+                 VALUES (?, ?, ?)'
+            );
+            $assignedCount = 0;
+            foreach ($studentIds as $studentId) {
+                $existingAssignment->execute([$teacherId, $resourceId, $studentId]);
+                if ($existingAssignment->fetchColumn()) {
+                    continue;
+                }
+                $assignment->execute([$teacherId, $resourceId, $studentId]);
+                $assignedCount++;
+            }
+            $pdo->commit();
+            json_response([
+                'ok' => true,
+                'assigned_count' => $assignedCount,
+                'already_assigned_count' => count($studentIds) - $assignedCount,
+            ]);
+        } catch (Throwable $exception) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            error_log('Bulk reading assignment failed: ' . $exception->getMessage());
+            json_response(['error' => 'Unable to assign this reading right now. Please try again.'], 500);
+        }
     }
     if ($action === 'assign_resource') {
         $resourceId = (int) ($_POST['resource_id'] ?? 0);

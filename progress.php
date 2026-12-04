@@ -436,7 +436,7 @@
   html[data-theme="dark"] .btn-outline{background:var(--card);color:var(--ink);border-color:var(--border);}
   html[data-theme="dark"] .switcher-btn{background:var(--card);color:var(--ink);border-color:var(--border);}
   html[data-theme="dark"] .verdict-icon{background:rgba(0,0,0,0.25);}
-  html[data-theme="dark"] .tip-icon{background:#4a3c1a;}
+  html[data-theme="dark"] .tip-icon{background:#3a3d40;}
   html[data-theme="dark"] .tip-title{color:var(--ink);}
   html[data-theme="dark"] .tip-text{color:#bcd6c5;}
   html[data-theme="dark"] .tip-close{background:rgba(255,255,255,0.08);}
@@ -562,7 +562,6 @@
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 

@@ -15,6 +15,11 @@ if ($apiRequest) {
     $respond(['ok' => false, 'error' => 'Your session expired. Reload the page and try again.'], 403);
   }
 
+  $view = (string) ($_GET['view'] ?? 'upload');
+  if ($_SERVER['REQUEST_METHOD'] === 'POST' && $view === 'upload') {
+    $respond(['ok' => false, 'error' => 'Audio recording uploads are disabled.'], 410);
+  }
+
   try {
     if (!is_file(__DIR__ . '/vendor/autoload.php')) {
       $respond(['ok' => false, 'error' => 'Cloud storage packages are not installed. Run Composer install in the ReadPilot project folder.'], 503);
@@ -30,8 +35,6 @@ if ($apiRequest) {
     }
     $pdo = db();
     $teacherId = (int) current_user()['id'];
-    $view = (string) ($_GET['view'] ?? 'upload');
-
     if ($_SERVER['REQUEST_METHOD'] === 'GET' && $view === 'list') {
       $statement = $pdo->prepare(
         'SELECT sr.id, sr.student_id, sr.session_id, sr.bucket, sr.storage_key, sr.size_bytes, sr.etag, sr.created_at, s.name AS student, rs.book '
@@ -67,56 +70,6 @@ if ($apiRequest) {
         'etag' => $info['etag'],
         'modified' => $info['modified'],
       ]);
-    }
-
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $view === 'upload') {
-      $sessionId = filter_input(INPUT_POST, 'session_id', FILTER_VALIDATE_INT);
-      $studentId = filter_input(INPUT_POST, 'student_id', FILTER_VALIDATE_INT);
-      $session = $pdo->prepare('SELECT id FROM reading_sessions WHERE id = ? AND student_id = ? AND teacher_id = ?');
-      $session->execute([(int) $sessionId, (int) $studentId, $teacherId]);
-      if (!$session->fetchColumn()) $respond(['ok' => false, 'error' => 'Reading session not found.'], 404);
-      if (($_POST['consent_confirmed'] ?? '') !== '1') {
-        $respond(['ok' => false, 'error' => 'Recording consent must be confirmed before upload.'], 403);
-      }
-
-      $file = $_FILES['audio'] ?? null;
-      if (!$file || $file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
-        $respond(['ok' => false, 'error' => 'No valid audio recording was received.'], 422);
-      }
-      if ((int) $file['size'] < 1 || (int) $file['size'] > 25 * 1024 * 1024) {
-        $respond(['ok' => false, 'error' => 'Recording must be smaller than 25 MB.'], 413);
-      }
-
-      $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file['tmp_name']);
-      $extensions = ['audio/webm' => 'webm', 'video/webm' => 'webm', 'audio/ogg' => 'ogg', 'application/ogg' => 'ogg', 'audio/mp4' => 'm4a', 'video/mp4' => 'm4a', 'audio/mpeg' => 'mp3', 'audio/wav' => 'wav', 'audio/x-wav' => 'wav'];
-      if (!is_string($mime) || !isset($extensions[$mime])) {
-        $respond(['ok' => false, 'error' => 'Unsupported audio format.'], 415);
-      }
-
-      $existing = $pdo->prepare('SELECT storage_key FROM session_recordings WHERE session_id = ? AND teacher_id = ?');
-      $existing->execute([(int) $sessionId, $teacherId]);
-      $oldStorageKey = $existing->fetchColumn();
-      $storageKey = sprintf('recordings/%d/%d/%d-%s.%s', $teacherId, (int) $studentId, (int) $sessionId, bin2hex(random_bytes(12)), $extensions[$mime]);
-      upload_recording_object($file['tmp_name'], $storageKey, $mime);
-      try {
-        $info = recording_object_info($storageKey);
-        $pdo->beginTransaction();
-        $insert = $pdo->prepare(
-          'INSERT INTO session_recordings (teacher_id, student_id, session_id, bucket, storage_key, mime_type, size_bytes, etag, duration_seconds, consent_confirmed_at) '
-          . 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP) ON DUPLICATE KEY UPDATE bucket = VALUES(bucket), storage_key = VALUES(storage_key), '
-          . 'mime_type = VALUES(mime_type), size_bytes = VALUES(size_bytes), etag = VALUES(etag), duration_seconds = VALUES(duration_seconds), consent_confirmed_at = CURRENT_TIMESTAMP, created_at = CURRENT_TIMESTAMP'
-        );
-        $insert->execute([$teacherId, (int) $studentId, (int) $sessionId, recording_bucket(), $storageKey, $mime, $info['size'], $info['etag'], max(0, (int) ($_POST['duration_seconds'] ?? 0))]);
-        $pdo->commit();
-      } catch (Throwable $exception) {
-        if ($pdo->inTransaction()) $pdo->rollBack();
-        delete_recording_object($storageKey);
-        throw $exception;
-      }
-      if ($oldStorageKey && $oldStorageKey !== $storageKey) {
-        try { delete_recording_object((string) $oldStorageKey); } catch (Throwable $exception) { error_log('Could not remove replaced recording: ' . $exception->getMessage()); }
-      }
-      $respond(['ok' => true, 'size' => $info['size'], 'etag' => $info['etag']]);
     }
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST' && $view === 'delete') {

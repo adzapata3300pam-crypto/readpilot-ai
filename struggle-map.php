@@ -75,7 +75,7 @@
     border-radius:16px;
     min-height:280px;
   }
-  html[data-theme="dark"] .word-cloud{background:#0f1c15;}
+  html[data-theme="dark"] .word-cloud{background:#222528;}
   .cloud-word{
     position:absolute;
     font-family:'Poppins',sans-serif;font-weight:700;line-height:1;cursor:pointer;
@@ -109,11 +109,12 @@
   .rank-bar-wrap{flex-grow:1;max-width:220px;height:8px;background:var(--bg);border-radius:6px;overflow:hidden;}
   .rank-bar{height:100%;border-radius:6px;}
   .rank-count{width:70px;flex-shrink:0;text-align:right;font-weight:800;color:var(--ink);font-size:13.5px;}
-  .rank-pagination{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin-top:18px;}
+  .rank-pagination{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap;margin-top:18px;}
   .rank-pagination[hidden]{display:none;}
   .rank-page-btn{min-width:36px;height:36px;padding:0 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--ink);font:700 13px 'Nunito',sans-serif;cursor:pointer;}
   .rank-page-btn:hover{border-color:var(--green);color:var(--green-dark);}
   .rank-page-btn.active{background:var(--green);border-color:var(--green);color:#fff;}
+  .rank-page-btn:disabled{opacity:.45;cursor:not-allowed;}
   .rank-page-btn:focus-visible{outline:2px solid var(--green-dark);outline-offset:2px;}
   .rank-page-btn[hidden]{display:none;}
 
@@ -269,7 +270,6 @@
         </div>
         <a class="teacher-logout-btn" href="logout.php" title="Log out" aria-label="Log out"><i class='bx bx-log-out'></i></a>
       </div>
-      <div class="quote">"Every page a child reads today is a step toward a brighter tomorrow." <span class="heart">♥</span></div>
     </div>
   </aside>
 
@@ -664,12 +664,14 @@
       rankPaginationEl.innerHTML = '';
       rankPaginationEl.hidden = pageCount <= 1;
       if(pageCount <= 1) return;
-      for(let page = 1; page <= pageCount; page++){
+
+      const addPageButton = (page, text, label, disabled) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'rank-page-btn' + (page === rankPage ? ' active' : '');
-        button.textContent = page;
-        button.setAttribute('aria-label', `Page ${page}`);
+        button.textContent = text;
+        button.setAttribute('aria-label', label);
+        if(disabled) button.disabled = true;
         if(page === rankPage) button.setAttribute('aria-current', 'page');
         button.addEventListener('click', () => {
           rankPage = page;
@@ -677,6 +679,22 @@
           document.getElementById('rankList').scrollIntoView({behavior:'smooth', block:'start'});
         });
         rankPaginationEl.appendChild(button);
+      };
+
+      if(pageCount > 5){
+        addPageButton(rankPage - 1, '‹', 'Previous page', rankPage === 1);
+      }
+
+      const firstPage = pageCount > 5
+        ? Math.max(1, Math.min(rankPage - 2, pageCount - 4))
+        : 1;
+      const lastPage = pageCount > 5 ? firstPage + 4 : pageCount;
+      for(let page = firstPage; page <= lastPage; page++){
+        addPageButton(page, String(page), `Page ${page}`, false);
+      }
+
+      if(pageCount > 5){
+        addPageButton(rankPage + 1, '›', 'Next page', rankPage === pageCount);
       }
     }
 
