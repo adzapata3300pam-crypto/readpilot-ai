@@ -24,5 +24,5 @@ if (isset($_GET['beacon'])) {
     http_response_code(204);
     exit;
 }
-header('Location: login.php?logged_out=1');
+header('Location: role-select.php');
 exit;
