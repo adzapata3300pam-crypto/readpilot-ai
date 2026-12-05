@@ -51,7 +51,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     }
     ini_set('session.gc_maxlifetime', '86400');
     session_set_cookie_params([
-        'lifetime' => 0,
+        'lifetime' => 86400,
         'path' => '/',
         'httponly' => true,
         'samesite' => 'Lax',
