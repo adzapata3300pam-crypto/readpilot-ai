@@ -1,103 +1,77 @@
 window.READPILOT_STORIES = {
   1: [
-    "A lion was asleep in the forest one quiet afternoon.",
-    "A tiny mouse scurried across his paw and woke him up.",
-    "The lion opened one eye and let out an angry roar.",
-    "He grabbed the mouse in his big paw, ready to eat him.",
-    "“Please let me go,” squeaked the mouse. “One day I might help you too.”",
-    "The lion laughed at the idea, but he let the little mouse go free.",
-    "A few days later, the lion got tangled in a hunter's net.",
-    "He roared and roared, but the ropes only pulled tighter.",
-    "The tiny mouse heard him and came running as fast as he could.",
-    "With his sharp little teeth, the mouse chewed through the ropes and set the lion free.",
-    "“You laughed when I said I could help you,” said the mouse with a smile.",
-    "“Now you know that even the smallest friend can make the biggest difference.”"
+    "It was first day of classes.",
+    "The Grade Two children were happy.",
+    "They were telling stories about themselves.",
+    "“I am seven years old. My father is a teacher,” Edna said.",
+    "“I live in Tondo. I am also seven years old,” Lucita said.",
+    "“My mother is a vendor. My father is a driver. I am eight years old,” Rolando said."
   ],
   2: [
-    "Every night before bed, Mira looked up at the twinkling stars.",
-    "She dreamed of flying past the moon in her very own rocket ship.",
-    "One night, her toy rocket began to glow with a soft blue light.",
-    "“Climb aboard,” it whispered, “and I will take you on a journey.”",
-    "Mira hopped in, and the little rocket zoomed straight through her window.",
-    "They flew past clouds shaped like cotton candy and stars that sparkled like diamonds.",
-    "“Look!” said Mira. “That glowing circle must be the moon!”",
-    "The rocket landed softly on the moon's silver, bumpy ground.",
-    "Mira bounced in giant leaps, laughing as she floated with each step.",
-    "Before the sun came up, the rocket carried her gently back home.",
-    "Mira climbed into bed, smiling, already dreaming of her next journey to the stars."
+    "Dario was alone in his room.",
+    "He was drawing his pet dog.",
+    "His dog was quiet while he was drawing it.",
+    "Dario colored the picture brown and white.",
+    "He wrote a story under it. It is like this:",
+    "This is my pet. His name is Spotty.",
+    "He is my playmate. I love Spotty."
   ],
   3: [
-    "Once there were three little pigs who each built a home of their own.",
-    "The first pig built his house out of straw because it was quick and easy.",
-    "The second pig built his house out of sticks, a little stronger than straw.",
-    "The third pig worked hard and built his house out of bricks.",
-    "One day, a hungry wolf came knocking at the door of the straw house.",
-    "“Little pig, little pig, let me come in!” the wolf called out.",
-    "“Not by the hair on my chinny chin chin!” the pig answered.",
-    "So the wolf huffed and puffed and blew the straw house down.",
-    "The pig ran to his brother's stick house, but the wolf blew that down too.",
-    "Both pigs ran to their brother's brick house and slammed the door shut.",
-    "The wolf huffed and puffed with all his might, but the brick house did not budge.",
-    "The three little pigs lived safely together, proud that hard work had kept them safe."
+    "One Saturday morning, Josie went to market with her mother.",
+    "She saw many kinds of fish, vegetables and fruits.",
+    "Mother bought tomatoes, mangoes, pechay, and eggplant.",
+    "“Will you not buy meat and fish, Mother?” Josie asked.",
+    "“No, Josie, meat and fish cost much. I will buy mongo and eggs instead,” Mother said."
   ],
   4: [
-    "Dark clouds rolled in just as Ms. Ortiz's class lined up for recess.",
-    "“No outside time today,” she announced, and everyone groaned in disappointment.",
-    "But then Ms. Ortiz smiled and pulled a big box of blankets from the closet.",
-    "“Let's build the biggest indoor fort this classroom has ever seen,” she said.",
-    "The students pushed desks together and draped blankets over the tops like a roof.",
-    "They grabbed flashlights and crawled inside, giggling at their cozy new hideout.",
-    "Rain tapped softly on the windows while the class read stories by flashlight.",
-    "Someone started a game of shadow puppets on the blanket wall.",
-    "By the time the rain stopped, nobody even remembered they had missed recess.",
-    "“Best rainy day ever,” said one student, and everyone else agreed."
+    "It is Sunday. There are many people at the Rizal Park.",
+    "The flowers are in bloom. The fish in the ponds are of many colors.",
+    "“Let us sit here,” Mother said. “Let us watch the beautiful fountains.”",
+    "“I do not want to sit, Mother. I want to play on the green grass,” Bing said.",
+    "“Let us play with my ball,” Ernesto said."
   ],
   5: [
-    "A butterfly's life begins as a tiny egg laid on the leaf of a plant.",
-    "After a few days, a small caterpillar hatches and starts eating right away.",
-    "The caterpillar eats leaves nonstop, growing bigger and bigger every day.",
-    "When it is big enough, the caterpillar forms a hard shell called a chrysalis.",
-    "Inside the chrysalis, something amazing is happening that we cannot see.",
-    "The caterpillar's body slowly changes shape over one to two weeks.",
-    "Finally, the chrysalis splits open and a butterfly climbs out.",
-    "At first its wings are wet and folded, so it waits patiently for them to dry.",
-    "Once its wings are dry and strong, the butterfly opens them wide.",
-    "It flutters into the air, ready to visit flowers and start the cycle again."
+    "Do you help at home like Merla does? What do you do?",
+    "Merla, a Grade Two pupil, goes home as soon as her class is over.",
+    "She helps her mother sell in their little store.",
+    "She helps in closing the store at night.",
+    "In the morning Merla buys bread from a big bakery.",
+    "They sell the bread in their store. Her mother is happy for her help."
   ],
   6: [
-    "In a faraway kingdom lived a knight named Sir Cedric who carried no sword.",
-    "Instead of a sword, Cedric carried a satchel filled with bread and bandages.",
-    "Other knights laughed and asked how he planned to face dragons without a blade.",
-    "“I would rather make a friend than make an enemy,” Cedric always replied.",
-    "One day, a dragon was spotted circling the village, and everyone panicked.",
-    "While other knights sharpened their swords, Cedric walked calmly toward the dragon's cave.",
-    "Inside, he found the dragon curled up, whimpering with a thorn stuck in its paw.",
-    "Cedric gently pulled the thorn free and wrapped the paw with a soft bandage.",
-    "The grateful dragon nuzzled Cedric and never bothered the village again.",
-    "From that day on, the kingdom knew that kindness could be the strongest armor of all."
+    "Clang! Clang! It was the bell for recess.",
+    "The children lined up. Some went out to play. Others went to the toilet.",
+    "There were those who went to the school canteen to buy something to eat.",
+    "“I will buy a banana,” Elsa said.",
+    "“I will buy a chocolate,” Norma said.",
+    "Anita looked at her money and said, “I will buy a sandwich.”"
   ],
   7: [
-    "Our solar system is made up of the sun and everything that orbits around it.",
-    "The sun is a giant star that gives us light and warmth every day.",
-    "Closest to the sun is Mercury, a small and extremely hot planet.",
-    "Next comes Venus, wrapped in thick clouds that trap in heat.",
-    "Earth is the third planet, and the only one we know that has life.",
-    "Mars, the red planet, is covered in rusty-colored dust and rocky canyons.",
-    "Beyond Mars is Jupiter, the largest planet, with a giant storm called the Great Red Spot.",
-    "Saturn is famous for the beautiful rings of ice and rock that circle around it.",
-    "Uranus and Neptune are icy blue planets far out at the edge of the solar system.",
-    "Together, these planets travel around the sun in paths called orbits, again and again."
+    "Nardo and his father were on a bus going to Baguio.",
+    "It was a very cold day so they had their sweaters on.",
+    "“Those mountains are very high. They are green and beautiful,” Nardo said.",
+    "“Look down,” said Father. “What do you see?”",
+    "“I can see the river. Its water is clear and clean. How nice!” Nardo said."
   ],
   8: [
-    "In a small garden behind an old cottage lived a gnome named Pip.",
-    "Pip did not like visitors, and he definitely did not like noise.",
-    "“Shoo! Go away!” he would grumble whenever birds landed near his flower beds.",
-    "One rainy morning, Pip found a shivering baby rabbit hiding under his favorite mushroom.",
-    "He crossed his arms and grumbled, but the rabbit looked up with big, scared eyes.",
-    "With a heavy sigh, Pip made a tiny blanket out of a fallen leaf.",
-    "He set out a thimble of water and a few crumbs of bread.",
-    "Slowly, the rabbit stopped shivering and hopped closer to say thank you.",
-    "To his surprise, Pip found himself smiling for the first time in years.",
-    "From then on, Pip's garden was always open to any creature who needed a little kindness."
+    "Edgar and Edna were playing together one morning.",
+    "“May I try your bicycle?” Edna asked. “It is blue and new. I like it.”",
+    "“Father gave me this bicycle only yesterday. It was my birthday gift from him,” Edgar said.",
+    "Edgar helped Edna get on the bicycle.",
+    "Edna rode around the house. How happy she was!"
+  ],
+  9: [
+    "“Tomorrow is June 12. We will celebrate our Independence Day. We don't have classes, Mother,” Norma told her mother happily.",
+    "“What do you want to do tomorrow then?” Mother asked.",
+    "“Please, Mother, let us go to the Rizal Park. There will be a parade. Many of my friends will be there,” Norma said.",
+    "“All right. Tell Nelly and Bella to get ready for tomorrow. We shall all go and see the parade,” Mother said."
+  ],
+  10: [
+    "Many children are good helpers at home. One such good helper is Josefa.",
+    "Josefa is in Grade Two like you.",
+    "Before she goes to school in the morning, she does many things to help her mother.",
+    "She fixes her bed. She buys bread from the store. She sets the table for breakfast.",
+    "After coming from school, she takes care of her baby brother.",
+    "She waters the plants in the garden. Then she studies her lessons in the afternoon."
   ]
 };
